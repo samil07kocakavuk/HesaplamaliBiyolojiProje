@@ -26,7 +26,7 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 Son çalıştırma (2026-11-29):
 
-- `pytest tests/backend -q` → **19 passed**
+- `pytest tests/backend -q` → **21 passed**
 - `ruff check src/backend tests scripts` → **All checks passed**
 - `py_compile` (backend + spike) → başarılı
 - Frontend `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik olarak üretildi)
@@ -75,6 +75,8 @@ Kapsanan davranışlar:
 16. YouTube toplam yorum sayısının 30 ile sınırlanması.
 17. Kaynak oylarının eklenmesi/güncellenmesi ve sayaçlar.
 18. İzleme kararı eşikleri: watch / skip / maybe.
+19. Neon/Render `postgresql://` URL’sinin asyncpg URL’ye normalize edilmesi.
+20. SQLite URL’sinin değişmeden kalması.
 
 ## Bilinen Kısıtlar
 

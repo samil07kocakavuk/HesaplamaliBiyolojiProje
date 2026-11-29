@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -140,6 +141,22 @@ class SourceFeedback(Base):
     analysis: Mapped[Analysis] = relationship(back_populates="feedback")
 
 
+def normalize_database_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+    if not url.startswith("postgresql+asyncpg://"):
+        return url
+
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query))
+    if "sslmode" in query:
+        query["ssl"] = query.pop("sslmode")
+    query.pop("channel_binding", None)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
 def create_engine_and_session(
     database_url: str,
 ) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
@@ -147,7 +164,9 @@ def create_engine_and_session(
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 
-_engine, async_session_factory = create_engine_and_session(get_settings().database_url)
+_engine, async_session_factory = create_engine_and_session(
+    normalize_database_url(get_settings().database_url)
+)
 engine = _engine
 
 

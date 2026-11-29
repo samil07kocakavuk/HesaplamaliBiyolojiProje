@@ -3,10 +3,8 @@
 ## 1. PostgreSQL — Neon
 
 1. Neon’da proje oluştur.
-2. Connection string’i al.
-3. Backend için başına `+asyncpg` ekle:
-   `postgresql+asyncpg://USER:PASSWORD@HOST/DB?sslmode=require`
-4. `DATABASE_URL` olarak Render’a gir.
+2. Connection string’i **olduğu gibi** kopyala (`postgresql://...?...sslmode=require`).
+3. `DATABASE_URL` olarak Render’a gir. Uygulama bunu otomatik olarak `postgresql+asyncpg://...?ssl=require` biçimine normalize eder.
 
 ## 2. Backend — Render
 
