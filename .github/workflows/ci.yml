@@ -21,7 +21,7 @@ jobs:
       - name: Lint
         run: ruff check src/backend tests scripts
       - name: Test
-        run: pytest tests/backend -q
+        run: python -m pytest tests/backend -q
       - name: Validate submission structure
         run: python scripts/validate_submission.py
 
