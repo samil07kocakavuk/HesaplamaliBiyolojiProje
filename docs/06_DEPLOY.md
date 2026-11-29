@@ -14,6 +14,7 @@
 - Runtime: Docker.
 - Dockerfile: `Dockerfile` (repo kökü).
 - Health check path: `/health`.
+- Alternatif olarak repo kökündeki `render.yaml` Blueprint’i kullanılabilir; secret alanları `sync: false` olduğu için Render panelinden doldurulur.
 - Ortam değişkenleri:
   - `DATABASE_URL` (Neon, `+asyncpg`)
   - `TMDB_READ_TOKEN` veya `TMDB_API_KEY`
