@@ -1,0 +1,12 @@
+.venv/
+.env
+.git/
+.github/
+node_modules/
+**/node_modules/
+src/frontend/
+__pycache__/
+*.pyc
+.pytest_cache/
+scripts/spike_output.json
+*.log

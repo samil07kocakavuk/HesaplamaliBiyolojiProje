@@ -1,4 +1,4 @@
-name: CI Pipeline
+name: CI
 
 on:
   push:
@@ -7,11 +7,48 @@ on:
     branches: [ main ]
 
 jobs:
-  lint-and-test:
+  backend:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-      - name: Run Linter & Tests
-        run: |
-          echo "Buraya kendi projenizin lint ve test komutlarını ekleyin (örn. pytest, npm test)"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: pip install -r src/backend/requirements-dev.txt
+      - name: Lint
+        run: ruff check src/backend tests scripts
+      - name: Test
+        run: pytest tests/backend -q
+      - name: Validate submission structure
+        run: python scripts/validate_submission.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: src/frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -t mediapulse-backend .

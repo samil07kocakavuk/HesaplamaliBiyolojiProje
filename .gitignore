@@ -1,8 +1,13 @@
 .env
+.env.local
 __pycache__/
 node_modules/
 .venv/
 venv/
 dist/
 build/
+.next/
 *.log
+*.db
+scripts/spike_output.json
+submission/
