@@ -1,0 +1,38 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    app_name: str = "MediaPulse"
+
+    tmdb_read_token: str = ""
+    tmdb_api_key: str = ""
+    trakt_client_id: str = ""
+    youtube_api_key: str = ""
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-3.1-flash-lite"
+
+    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/mediapulse"
+
+    cache_ttl_hours: int = 24
+    max_comments_per_source: int = 30
+    daily_budget_usd: float = 5.0
+    daily_analysis_limit: int = 50
+    rate_limit_per_hour: int = 5
+    rate_limit_per_day: int = 20
+    admin_token: str = ""
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
