@@ -1,21 +1,61 @@
 {
-  "project_name": "Proje Adı - Kısa Açıklama",
-  "live_url": "https://projeniz.onrender.com",
-  "health_endpoint": "https://projeniz.onrender.com/health",
-  "repo_url": "https://github.com/ekip-adi/proje-adi",
-  "ci_run_url": "https://github.com/ekip-adi/proje-adi/actions/runs/123456789",
-  "demo_video_url": "https://youtu.be/ornek-link",
+  "project_name": "MediaPulse - Film izleyici yorumlarını kaynaklı analiz eden web uygulaması",
+  "live_url": "https://DEPLOY-SONRASI",
+  "health_endpoint": "https://DEPLOY-SONRASI/health",
+  "repo_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje",
+  "ci_run_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions",
+  "demo_video_url": "https://youtu.be/DEMO-SONRASI",
   "demo_timestamps": {
     "live_product_walkthrough": "00:15",
     "core_logic_and_error_case": "01:40",
     "ci_cd_and_ai_workflow": "03:10"
   },
-  "tech_stack": ["FastAPI", "React", "PostgreSQL", "Docker", "GitHub Actions"],
-  "ai_tools_used": ["Cursor", "GitHub Copilot"],
+  "tech_stack": [
+    "Next.js",
+    "TypeScript",
+    "FastAPI",
+    "Python",
+    "PostgreSQL",
+    "Gemini API",
+    "TMDB API",
+    "Trakt API",
+    "YouTube Data API",
+    "Docker",
+    "GitHub Actions"
+  ],
+  "ai_tools_used": [
+    "omp coding assistant"
+  ],
   "team_members": [
-    { "name": "Ad Soyad 1", "student_id": "202XXXX", "github_username": "user1", "role": "Backend & DB" },
-    { "name": "Ad Soyad 2", "student_id": "202XXXX", "github_username": "user2", "role": "Frontend" },
-    { "name": "Ad Soyad 3", "student_id": "202XXXX", "github_username": "user3", "role": "DevOps & QA" },
-    { "name": "Ad Soyad 4", "student_id": "202XXXX", "github_username": "user4", "role": "PRD & Fullstack" }
+    {
+      "name": "İsmail Şamil Kocakavuk",
+      "student_id": "OGRENCI-NO",
+      "github_username": "samil07kocakavuk",
+      "role": "Belirlenecek"
+    },
+    {
+      "name": "Engin Kılıç",
+      "student_id": "OGRENCI-NO",
+      "github_username": "EnginKilic16",
+      "role": "Belirlenecek"
+    },
+    {
+      "name": "Mehmet Emir Ersoy",
+      "student_id": "OGRENCI-NO",
+      "github_username": "emirersoyy",
+      "role": "Belirlenecek"
+    },
+    {
+      "name": "Ahmet Can Yıldız",
+      "student_id": "OGRENCI-NO",
+      "github_username": "AhmetCanYildiz",
+      "role": "Belirlenecek"
+    },
+    {
+      "name": "Emre Durmuş",
+      "student_id": "OGRENCI-NO",
+      "github_username": "yaniych",
+      "role": "Belirlenecek"
+    }
   ]
 }
