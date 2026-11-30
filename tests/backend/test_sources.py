@@ -160,3 +160,36 @@ async def test_youtube_comments() -> None:
 
     assert comments[0].source == "youtube"
     assert comments[0].url == "https://www.youtube.com/watch?v=abc123&lc=comment-1"
+
+
+@pytest.mark.asyncio
+async def test_tmdb_search_ranks_by_vote_count() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "id": 1,
+                        "title": "Low",
+                        "release_date": "2024-01-01",
+                        "vote_count": 5,
+                        "popularity": 100,
+                    },
+                    {
+                        "id": 2,
+                        "title": "High",
+                        "release_date": "2024-01-02",
+                        "vote_count": 5000,
+                        "popularity": 10,
+                    },
+                ]
+            },
+        )
+
+    async with make_http(handler) as http:
+        client = TMDBClient(http, Settings(tmdb_read_token="test"))
+        movies = await client.search_movies("test")
+
+    assert [movie.tmdb_id for movie in movies] == [2, 1]
+
