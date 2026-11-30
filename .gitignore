@@ -11,3 +11,4 @@ build/
 *.db
 scripts/spike_output.json
 submission/
+.neon
