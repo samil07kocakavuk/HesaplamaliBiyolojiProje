@@ -115,6 +115,8 @@ Return one JSON object with exactly this shape:
 }}
 
 Rules:
+- Return 6-10 sources covering all available platforms.
+  Include 2-3 sources per platform where possible.
 - Return exactly one `comment_sentiments` item for EVERY input comment URL. Do not omit any URL.
 - Use only URLs present in the input comments.
 - Every aspect must cite at least one URL from the input comments.
@@ -203,14 +205,16 @@ def validate_analysis(
         payload[bucket] = cleaned
 
     sources: list[dict] = []
+    seen_sources: set[str] = set()
     for source in payload.get("sources", []):
         url = source.get("url", "")
         platform = _platform_for_url(url)
-        if url not in allowed or platform is None:
+        if url not in allowed or platform is None or url in seen_sources:
             dropped += 1
             continue
+        seen_sources.add(url)
         sources.append({"platform": platform, "url": url, "title": source.get("title", "")})
-    payload["sources"] = sources
+    payload["sources"] = sources[:10]
 
     labels: dict[str, str] = {}
     for item in payload.get("comment_sentiments", []):

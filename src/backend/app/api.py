@@ -39,7 +39,7 @@ from .services.cache import (
 from .services.limits import SlidingWindowLimiter
 
 router = APIRouter(prefix="/api")
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 
 class MovieSearchItem(BaseModel):

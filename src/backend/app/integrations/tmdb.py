@@ -43,6 +43,8 @@ class TMDBClient:
             release_date=payload.get("release_date", ""),
             original_title=payload.get("original_title", ""),
             poster_path=payload.get("poster_path") or "",
+            popularity=float(payload.get("popularity") or 0),
+            vote_count=int(payload.get("vote_count") or 0),
         )
 
     async def search_movies(self, title: str, year: int | None = None) -> list[Movie]:
@@ -58,10 +60,12 @@ class TMDBClient:
             f"{self.BASE_URL}/search/movie", params=params, headers=self._headers()
         )
         response.raise_for_status()
-        return [
+        movies = [
             self._movie_from_payload(item)
-            for item in response.json().get("results", [])[:10]
+            for item in response.json().get("results", [])
         ]
+        movies.sort(key=lambda movie: (movie.vote_count, movie.popularity), reverse=True)
+        return movies[:10]
 
     async def search_movie(self, title: str, year: int | None = None) -> Movie:
         movies = await self.search_movies(title, year)
