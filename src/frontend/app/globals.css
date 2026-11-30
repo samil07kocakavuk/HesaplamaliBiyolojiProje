@@ -403,6 +403,20 @@ button.primary:disabled {
   color: var(--accent-2);
 }
 
+.vote-button.active {
+  border-color: var(--accent);
+  background: rgba(244, 184, 96, 0.14);
+  color: var(--accent-2);
+}
+
+.limitations {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
 .source:hover {
   border-color: var(--accent);
 }

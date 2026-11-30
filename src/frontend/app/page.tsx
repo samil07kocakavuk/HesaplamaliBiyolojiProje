@@ -97,6 +97,7 @@ export default function HomePage() {
   const [feedback, setFeedback] = useState<Record<string, { up: number; down: number }>>(
     {},
   );
+  const [myVotes, setMyVotes] = useState<Record<string, "up" | "down">>({});
 
   async function searchMovies(event: React.FormEvent) {
     event.preventDefault();
@@ -107,6 +108,7 @@ export default function HomePage() {
     setSelected(null);
     setMovies([]);
     setShowSpoilers(false);
+    setMyVotes({});
 
     try {
       const params = new URLSearchParams({ q: query.trim() });
@@ -133,6 +135,7 @@ export default function HomePage() {
     setError(null);
     setAnalysis(null);
     setShowSpoilers(false);
+    setMyVotes({});
 
     try {
       const response = await fetch(`${API_URL}/api/analyses`, {
@@ -209,6 +212,7 @@ export default function HomePage() {
         ...current,
         [sourceUrl]: { up: data.up, down: data.down },
       }));
+      setMyVotes((current) => ({ ...current, [sourceUrl]: value }));
     } catch {
       // Voting is optional; ignore network failures.
     }
@@ -398,6 +402,14 @@ export default function HomePage() {
             </div>
           )}
 
+          {analysis.result.data_quality.limitations.length > 0 && (
+            <ul className="limitations">
+              {analysis.result.data_quality.limitations.map((limitation) => (
+                <li key={limitation}>{limitation}</li>
+              ))}
+            </ul>
+          )}
+
           <div className="summary-block">
             <h3>Spoiler’sız özet</h3>
             <p>{analysis.result.spoiler_free_summary}</p>
@@ -493,14 +505,14 @@ export default function HomePage() {
                     <span>Faydalı mı?</span>
                     <button
                       type="button"
-                      className="vote-button"
+                      className={`vote-button ${myVotes[source.url] === "up" ? "active" : ""}`}
                       onClick={() => vote(analysis.analysis_id, source.url, "up")}
                     >
                       👍 {feedback[source.url]?.up ?? 0}
                     </button>
                     <button
                       type="button"
-                      className="vote-button"
+                      className={`vote-button ${myVotes[source.url] === "down" ? "active" : ""}`}
                       onClick={() => vote(analysis.analysis_id, source.url, "down")}
                     >
                       👎 {feedback[source.url]?.down ?? 0}
