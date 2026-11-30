@@ -26,7 +26,7 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 Son çalıştırma (2026-11-29):
 
-- `pytest tests/backend -q` → **21 passed**
+- `pytest tests/backend -q` → **22 passed**
 - `ruff check src/backend tests scripts` → **All checks passed**
 - `py_compile` (backend + spike) → başarılı
 - Frontend `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik olarak üretildi)
@@ -39,6 +39,7 @@ Son çalıştırma (2026-11-29):
 - YouTube toplam yorum limiti → 30 ile sınırlandı; adapter testi geçti
 - UI gerçek sonuç ekranı → Türkçe özet, temalar ve kaynak linkleriyle görüldü
 - UI 3 kaynak doğrulaması → Oppenheimer sonucunda **TMDB + Trakt + YouTube** kaynakları görüldü; süre 6.5 sn
+- V3 UI (Dune) → **9 kaynak**, 71/71 etiket, %61/%23/%17, karar **İzle**, 14.6 sn; sınırlamalar ve aktif oy görüldü
 - UI boş arama hatası → “Film bulunamadı” mesajı doğru gösterildi
 - İngilizce analiz → spike’ta İngilizce özet/temalar üretildi; Türkçe UI ayrıca doğrulandı
 - Cache hit → aynı film ikinci istekte **“Önbellekten getirildi”** olarak döndü
@@ -78,6 +79,7 @@ Kapsanan davranışlar:
 18. İzleme kararı eşikleri: watch / skip / maybe.
 19. Neon/Render `postgresql://` URL’sinin asyncpg URL’ye normalize edilmesi.
 20. SQLite URL’sinin değişmeden kalması.
+21. TMDB arama sonuçlarının vote_count’a göre sıralanması.
 
 ## Bilinen Kısıtlar
 
