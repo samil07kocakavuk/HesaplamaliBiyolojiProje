@@ -38,6 +38,7 @@ Hazır cache:
 - Gemini/API hatasında kullanıcıya 502/504 mesajı; API anahtarı ekranda görünmez.
 - Aynı kategori + medya + dil için 24 saat cache.
 - Duygu metresi: olumlu/kararsız/olumsuz yüzdeleri ve etiketleme kapsamı.
+- Künye paneli: tür, yaş derecesi/nedenleri, süre / sezon-bölüm, platformlar; oyunlarda HLTB süreleri.
 - Film/dizi için İzle / Kararsız / İzleme; oyun için Oyna / Kararsız / Oynama kararı ve gerekçesi.
 - Spoiler’sız özet varsayılan; spoiler’lı detay toggle arkasında.
 - Açıklamanın altında tek “Faydalı / Faydalı değil” oyu; aynı ziyaretçi oyunu değiştirebilir.

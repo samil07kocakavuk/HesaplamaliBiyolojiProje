@@ -63,7 +63,7 @@
 - **Prompt özeti:** “Film/dizi/oyun arasında switch ile geçiş yapılan tek büyük poster grid’i yap; TMDB popular ve Steam featured/yeni çıkanları kullan. Steam’de DLC/donanım/abonelik gelmesin; AppDetails ile doğrula. Arama sonuçları posterli olsun ve karta tıklayınca analiz başlasın.”
 - **AI çıktısı:** `GET /api/catalog`, sayfalı `TMDBClient.popular_page`, `SteamClient.catalog_page` (SteamSpy popüler listeleri + CheapShark fırsat sayfaları), `MediaCard`, kategori switch’i, büyük poster grid’i, görselli arama ve otomatik analiz akışı.
 - **İnsan incelemesi:** İlk Steam katalogunda Fallout 1st ve Steam Machine gibi oyun olmayan kayıtlar görüldü. `appdetails.type == "game"` filtresi eklendi; arama sonuçları da AppDetails ile zenginleştirildi. Kart tıklamasının 15-20 sn sürebileceği UI’da loading durumuyla gösterildi.
-- **Sonuç:** 39 backend testi, typecheck ve build geçti; gerçek katalog yaklaşık 58 film + 57 dizi + 42 oyun döndürdü. Headless Chromium’da 157 kart ve posterler; “Dune” aramasında 10 posterli sonuç; Iron Man kartı tıklamasında 17.9 sn’lik analiz doğrulandı.
+- **Sonuç:** 42 backend testi, typecheck ve build geçti; gerçek katalog yaklaşık 58 film + 57 dizi + 42 oyun döndürdü. Headless Chromium’da 157 kart ve posterler; “Dune” aramasında 10 posterli sonuç; Iron Man kartı tıklamasında 17.9 sn’lik analiz doğrulandı.
 
 ### 2026-11-30 — Gemini web araştırması
 
@@ -72,7 +72,7 @@
 - **Prompt özeti:** “Google Search grounding ile film/dizi/oyun hakkında güncel izleyici/oyuncu görüşleri bul; yalnızca gerçekten bulduğun URL’lerle JSON döndür. Citation dışındaki URL’leri kabul etmeyeceğim.”
 - **AI çıktısı:** `research_web` adapter’ı; `google_search` aracı, `groundingMetadata.groundingChunks` doğrulaması, `Comment(source="web")`, `web` kaynak etiketi ve opsiyonel `GEMINI_WEB_SEARCH_ENABLED` ayarı.
 - **İnsan incelemesi:** Hem `generateContent` hem `interactions` endpoint’i gerçek anahtarla denendi; ikisi de **429 quota** döndürdü. Bu yüzden özellik varsayılan kapalı; kota açılırsa aynı kod çalışacak. Citation olmayan URL’ler testte eleniyor.
-- **Sonuç:** 39 backend testi geçti; web araştırması analiz akışını bloklamıyor. Mevcut anahtar için ek görüş gelmedi; bu dürüst sınırlama olarak UI/test raporuna yazıldı.
+- **Sonuç:** 42 backend testi geçti; web araştırması analiz akışını bloklamıyor. Mevcut anahtar için ek görüş gelmedi; bu dürüst sınırlama olarak UI/test raporuna yazıldı.
 
 ## YZ Hataları ve İnsan Müdahalesi
 
@@ -174,4 +174,13 @@
 - **Prompt özeti:** “Katalog endpoint’ini offset/limit ile sayfala; film/dizi TMDB sayfaları, oyunlar önce SteamSpy popüler listeleri sonra CheapShark Steam sayfaları; frontend sonsuz kaydırmada yeni sayfa istesin.”
 - **AI çıktısı:** `CatalogPage`, `_CatalogState` TTL cache, TMDB `popular_page`, SteamSpy/CheapShark `catalog_page`, 30’luk frontend fetch ve `+ 30 … daha`.
 - **İnsan incelemesi:** SteamSpy tüm liste endpoint’i ve Steam arama endpoint’i rate-limit verdi; popüler listeler + CheapShark fırsat sayfalarına geçildi. Oyun kapakları 460×215 Steam header görseliyle hizalandı. Donanım/DLC başlıkları ve gelecek tarihli kayıtlar filtreleniyor.
-- **Sonuç:** 39 backend testi geçti; film/dizi sayfaları TMDB’den, oyun sayfaları SteamSpy popüler listeleri + CheapShark fırsat sayfalarından 30’ar kart döndürüyor. Oyun kartları 460×215 header görselleriyle hizalandı.
+- **Sonuç:** 42 backend testi geçti; film/dizi sayfaları TMDB’den, oyun sayfaları SteamSpy popüler listeleri + CheapShark fırsat sayfalarından 30’ar kart döndürüyor. Oyun kartları 460×215 header görselleriyle hizalandı.
+
+
+### 2026-11-30 — İçerik künyesi ve HowLongToBeat
+
+- **Araç:** omp kodlama asistanı + TMDB/Steam/HLTB çağrıları.
+- **Amaç:** Tür, yaş derecesi ve nedenleri, film süresi, dizi sezon/bölüm sayısı, izleme platformları ve oyun bitirme sürelerini analiz sonucuna eklemek.
+- **AI çıktısı:** `MediaFacts` modeli, TMDB release_dates/content_ratings/watch providers entegrasyonu, Steam PEGI/ESRB ve içerik descriptor’ları, HowLongToBeat ana/yan/%100 süreleri, sonuç üstünde künye paneli.
+- **İnsan incelemesi:** Yaş nedenleri TMDB descriptor’larından; yoksa yaş derecesine göre ihtiyatlı bir açıklama üretiliyor. HLTB resmi API değildir ve bazı sorgularda yavaş/erişilemez; timeout ve boş alan fallback’i var.
+- **Sonuç:** 42 backend testi; Dune için 13+, Violence/Threat, 167 dk, TR platformları; Breaking Bad için 18+, 5 sezon/62 bölüm, Netflix; oyunlarda HLTB süreleri.

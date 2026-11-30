@@ -12,6 +12,8 @@ MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca p
 - Film/dizi için TMDB review’ları, Trakt yorumları ve YouTube yorumları
 - Oyun için Steam kullanıcı incelemeleri ve YouTube yorumları
 - **Opsiyonel Gemini web araştırması:** Google Search grounding ile ek kaynak/görüş havuzu (varsayılan kapalı; Google Search kotası gerekir)
+- **İçerik künyesi:** tür, yaş derecelendirmesi ve nedenleri, film süresi, dizi sezon/bölüm sayısı, izleme platformları
+- **Oyun bitirme süresi:** HowLongToBeat ana hikâye / yan içerik / %100 süreleri
 - **Duygu metresi:** olumlu/kararsız/olumsuz yüzdeleri (model etiketlemesi)
 - **İzle / Kararsız / İzleme** veya oyunlar için **Oyna / Kararsız / Oynama** kararı ve gerekçesi
 - **Spoiler’sız özet** + isteğe bağlı **spoiler’lı detay**
@@ -53,6 +55,7 @@ cp .env.example .env
 | `YOUTUBE_API_KEY` | Google Cloud → YouTube Data API v3 |
 | `GEMINI_API_KEY` | aistudio.google.com/apikey |
 | `GEMINI_WEB_SEARCH_ENABLED` | Google Search grounding kotası varsa `true` |
+| `HLTB_ENABLED` | HowLongToBeat oyun süreleri için `true` |
 
 Steam arama, detay ve yorum uç noktaları için ayrı anahtar gerekmez; Steam anonim isteklerde daha düşük rate limit uygular.
 

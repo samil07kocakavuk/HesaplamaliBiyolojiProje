@@ -28,6 +28,7 @@ from .dependencies import (
     get_youtube_client,
 )
 from .integrations.gemini_web import research_web
+from .integrations.hltb import lookup_hltb
 from .integrations.steam import SteamClient, SteamError
 from .integrations.tmdb import TMDBClient, TMDBError
 from .integrations.trakt import TraktClient
@@ -46,7 +47,7 @@ from .services.limits import SlidingWindowLimiter
 logger = logging.getLogger("mediapulse.catalog")
 
 router = APIRouter(prefix="/api")
-PROMPT_VERSION = "v8"
+PROMPT_VERSION = "v9"
 
 
 class MediaSearchItem(BaseModel):
@@ -339,6 +340,26 @@ async def _resolve_similar(
     return similar
 
 
+async def _load_facts(
+    tmdb: TMDBClient,
+    steam: SteamClient,
+    settings: Settings,
+    media: Media,
+):
+    if media.category == "game":
+        facts = await steam.facts(int(media.external_id))
+        if settings.hltb_enabled:
+            values = await lookup_hltb(
+                media.title, timeout=float(settings.hltb_timeout_seconds)
+            )
+            if values:
+                facts.hltb_main_hours = values["main"]
+                facts.hltb_extra_hours = values["extra"]
+                facts.hltb_completionist_hours = values["completionist"]
+        return facts
+    return await tmdb.facts(media.category, int(media.external_id))
+
+
 @router.post("/analyses", response_model=AnalysisResponse)
 async def analyze(
     payload: AnalysisRequest,
@@ -423,6 +444,7 @@ async def analyze(
             detail="Günlük analiz limiti doldu. Lütfen yarın tekrar dene.",
         )
 
+    facts_task = asyncio.create_task(_load_facts(tmdb, steam, settings, media))
     comments, errors = await _collect_comments(
         tmdb,
         trakt,
@@ -460,6 +482,13 @@ async def analyze(
     except (AnalysisError, httpx.HTTPError) as exc:
         message = str(exc) or type(exc).__name__
         raise HTTPException(status_code=502, detail=f"Analiz başarısız: {message}") from exc
+
+    try:
+        analysis.facts = await facts_task
+    except Exception as exc:  # noqa: BLE001 - metadata is optional
+        analysis.data_quality.limitations.append(
+            f"Metaveri yüklenemedi: {str(exc)[:160]}"
+        )
 
     if errors:
         analysis.data_quality.limitations.extend(

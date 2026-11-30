@@ -60,6 +60,19 @@ type SimilarMedia = Media & {
   reason: string;
 };
 
+type MediaFacts = {
+  genres: string[];
+  age_rating: string;
+  age_reasons: string[];
+  runtime_minutes?: number | null;
+  seasons?: number | null;
+  episodes?: number | null;
+  streaming_services: string[];
+  hltb_main_hours?: number | null;
+  hltb_extra_hours?: number | null;
+  hltb_completionist_hours?: number | null;
+};
+
 type AnalysisResult = {
   overall_sentiment: "positive" | "mixed" | "negative" | "insufficient";
   verdict: "watch" | "maybe" | "skip";
@@ -71,6 +84,7 @@ type AnalysisResult = {
   who_should_watch: string[];
   who_should_skip: string[];
   taste_guidance?: TasteGuidance;
+  facts?: MediaFacts;
   similar_media?: SimilarMedia[];
   rewatch_details?: RewatchDetail[];
   praised_aspects: Aspect[];
@@ -386,6 +400,7 @@ export default function HomePage() {
   const tasteLiked = analysis?.result.taste_guidance?.if_you_liked ?? [];
   const tasteDisliked = analysis?.result.taste_guidance?.if_you_disliked ?? [];
   const similarMedia = analysis?.result.similar_media ?? [];
+  const facts = analysis?.result.facts;
   const rewatchDetails = analysis?.result.rewatch_details ?? [];
   const isSearching = mediaItems.length > 0;
   const visibleItems = isSearching ? mediaItems : catalogItems;
@@ -435,20 +450,9 @@ export default function HomePage() {
             </h1>
             <p className="lede">
               Film, dizi ve oyunlar hakkındaki gerçek izleyici ve oyuncu
-              yorumlarını Trakt, TMDB, Steam ve YouTube’dan tek yerde toplar;
-              temaları ve kaynaklarıyla birlikte özetler.
+              yorumlarını toplar ve özetler.
             </p>
           </div>
-          <aside className="hero-aside">
-            <span className="aside-label">KAYNAKLAR</span>
-            <ul>
-              <li>TMDB <span>film / dizi</span></li>
-              <li>TRAKT <span>izleyici</span></li>
-              <li>STEAM <span>oyuncu</span></li>
-              <li>YOUTUBE <span>tartışma</span></li>
-            </ul>
-            <p>Film. Dizi. Oyun. Tek bir topluluk okuması.</p>
-          </aside>
         </div>
       </header>
 
@@ -538,9 +542,9 @@ export default function HomePage() {
                 Seçilen {categoryLabels[selected.category].toLocaleLowerCase("tr")}
               </p>
               <h2>{selected.title}</h2>
-              <p className="muted">
-                {selected.release_date ? selected.release_date.slice(0, 4) : "—"}
-              </p>
+              {selected.release_date && (
+                <p className="muted">{selected.release_date.slice(0, 4)}</p>
+              )}
             </div>
           </div>
           <div className="analyze-actions">
@@ -589,6 +593,71 @@ export default function HomePage() {
             </div>
           </div>
 
+          {facts &&
+            (facts.genres.length > 0 ||
+              facts.age_rating ||
+              facts.runtime_minutes ||
+              facts.seasons ||
+              facts.episodes ||
+              facts.streaming_services.length > 0 ||
+              facts.hltb_main_hours) && (
+              <div className="facts-panel">
+                {facts.genres.length > 0 && (
+                  <div className="fact">
+                    <span>Tür</span>
+                    <strong>{facts.genres.join(" · ")}</strong>
+                  </div>
+                )}
+                {facts.age_rating && (
+                  <div className="fact">
+                    <span>Yaş</span>
+                    <strong>{facts.age_rating}</strong>
+                    {facts.age_reasons.length > 0 && (
+                      <em>{facts.age_reasons.join(" · ")}</em>
+                    )}
+                  </div>
+                )}
+                {facts.runtime_minutes && (
+                  <div className="fact">
+                    <span>
+                      {selectedCategory === "series" ? "Bölüm süresi" : "Süre"}
+                    </span>
+                    <strong>{formatDuration(facts.runtime_minutes)}</strong>
+                  </div>
+                )}
+                {selectedCategory === "series" && (facts.seasons || facts.episodes) && (
+                  <div className="fact">
+                    <span>Yapı</span>
+                    <strong>
+                      {facts.seasons ? `${facts.seasons} sezon` : ""}
+                      {facts.seasons && facts.episodes ? " · " : ""}
+                      {facts.episodes ? `${facts.episodes} bölüm` : ""}
+                    </strong>
+                  </div>
+                )}
+                {facts.streaming_services.length > 0 && (
+                  <div className="fact">
+                    <span>{selectedCategory === "game" ? "Platform" : "İzleme"}</span>
+                    <strong>{facts.streaming_services.join(" · ")}</strong>
+                  </div>
+                )}
+                {facts.hltb_main_hours && (
+                  <div className="fact fact-wide">
+                    <span>Bitirme süresi</span>
+                    <strong>
+                      Ana {formatHours(facts.hltb_main_hours)}
+                      {facts.hltb_extra_hours
+                        ? ` · Yan ${formatHours(facts.hltb_extra_hours)}`
+                        : ""}
+                      {facts.hltb_completionist_hours
+                        ? ` · %100 ${formatHours(facts.hltb_completionist_hours)}`
+                        : ""}
+                    </strong>
+                  </div>
+                )}
+              </div>
+            )}
+
           <div className={`verdict-card ${analysis.result.verdict}`}>
             <div>
               <p className="eyebrow">Topluluk kararı</p>
@@ -632,10 +701,6 @@ export default function HomePage() {
                 {breakdown.negative}
               </span>
             </div>
-            <p className="fine-print">
-              Yüzdeler, model tarafından sınıflandırılan yorumlara dayanır; tüm
-              izleyicileri temsil etmez. Kapsam: %{Math.round(breakdown.coverage * 100)}.
-            </p>
           </div>
 
           <p className="consensus">{analysis.result.audience_consensus}</p>
@@ -644,14 +709,6 @@ export default function HomePage() {
             <div className="warning">
               Bu içerik için yeterli yorum bulunamadı; özet sınırlı veriye dayanıyor.
             </div>
-          )}
-
-          {analysis.result.data_quality.limitations.length > 0 && (
-            <ul className="limitations">
-              {analysis.result.data_quality.limitations.map((limitation) => (
-                <li key={limitation}>{limitation}</li>
-              ))}
-            </ul>
           )}
 
           <div className="summary-block">
@@ -681,10 +738,6 @@ export default function HomePage() {
               {rewatchDetails.length > 0 && (
                 <div className="rewatch-section">
                   <h3>Fark etmemiş olabileceğin detaylar</h3>
-                  <p className="fine-print">
-                    Bunlar izleme sonrası okunmalı; kaynak yoksa AI genel bilgisi
-                    olarak işaretlenmiştir.
-                  </p>
                   {rewatchDetails.map((detail) => (
                     <article key={detail.title} className="rewatch-item">
                       <h4>
@@ -720,12 +773,39 @@ export default function HomePage() {
             </div>
           </div>
 
+          <div className="aspect-grid">
+            <div className="aspect-column">
+              <h3>En çok övülen</h3>
+              {analysis.result.praised_aspects.length === 0 && (
+                <p className="muted">Belirgin bir tema yok.</p>
+              )}
+              {analysis.result.praised_aspects.map((aspect) => (
+                <article key={aspect.topic} className="aspect">
+                  <h4>{aspect.topic}</h4>
+                  <p>{aspect.summary}</p>
+                </article>
+              ))}
+            </div>
+            <div className="aspect-column">
+              <h3>En çok eleştirilen</h3>
+              {analysis.result.criticized_aspects.length === 0 && (
+                <p className="muted">Belirgin bir tema yok.</p>
+              )}
+              {analysis.result.criticized_aspects.map((aspect) => (
+                <article key={aspect.topic} className="aspect">
+                  <h4>{aspect.topic}</h4>
+                  <p>{aspect.summary}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+
           {similarMedia.length > 0 && (
             <div className="similar-section">
               <div className="similar-head">
                 <div>
                   <p className="eyebrow">Bunu sevdiysen</p>
-                  <h3>Bunlara da şans ver</h3>
+                  <h3>Bunları da beğenebilirsiniz</h3>
                 </div>
                 <p className="catalog-subtitle">Karta tıkla, yorumları gör.</p>
               </div>
@@ -753,7 +833,6 @@ export default function HomePage() {
             <div className="taste-section">
               <div className="section-note">
                 <p className="eyebrow">Zevk eşleşmesi</p>
-                <p>AI’nin genel bilgisine dayalı tahmin; yorum kaynağı değil.</p>
               </div>
               <div className="taste-grid">
                 <div className="taste-block">
@@ -782,42 +861,10 @@ export default function HomePage() {
             </div>
           )}
 
-          <div className="aspect-grid">
-            <div className="aspect-column">
-              <h3>En çok övülen</h3>
-              {analysis.result.praised_aspects.length === 0 && (
-                <p className="muted">Belirgin bir tema yok.</p>
-              )}
-              {analysis.result.praised_aspects.map((aspect) => (
-                <article key={aspect.topic} className="aspect">
-                  <h4>{aspect.topic}</h4>
-                  <p>{aspect.summary}</p>
-                </article>
-              ))}
-            </div>
-            <div className="aspect-column">
-              <h3>En çok eleştirilen</h3>
-              {analysis.result.criticized_aspects.length === 0 && (
-                <p className="muted">Belirgin bir tema yok.</p>
-              )}
-              {analysis.result.criticized_aspects.map((aspect) => (
-                <article key={aspect.topic} className="aspect">
-                  <h4>{aspect.topic}</h4>
-                  <p>{aspect.summary}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-
           <div className="analysis-vote">
             <div>
               <p className="eyebrow">Geri bildirim</p>
               <h3>Bu açıklama faydalı mı?</h3>
-              <p className="fine-print">
-                {analysis.cached
-                  ? "Önbellekten getirildi."
-                  : `Analiz süresi: ${(analysis.latency_ms / 1000).toFixed(1)} sn.`}
-              </p>
             </div>
             <div className="analysis-vote-actions">
               <button
@@ -921,6 +968,16 @@ export default function HomePage() {
 
     </main>
   );
+}
+
+function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = Math.round(minutes % 60);
+  return hours ? `${hours}s ${remainder}dk` : `${remainder}dk`;
+}
+
+function formatHours(hours: number): string {
+  return formatDuration(Math.round(hours * 60));
 }
 
 function MediaCard({

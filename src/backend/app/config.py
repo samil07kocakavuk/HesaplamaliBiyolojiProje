@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     gemini_fallback_models: str = "gemini-3.1-flash-lite"
     gemini_web_search_enabled: bool = False
     gemini_web_search_max_opinions: int = 12
+    hltb_enabled: bool = True
+    hltb_timeout_seconds: int = 12
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/mediapulse"
 
@@ -29,8 +31,8 @@ class Settings(BaseSettings):
     max_comments_per_source: int = 30
     daily_budget_usd: float = 5.0
     daily_analysis_limit: int = 50
-    rate_limit_per_hour: int = 5
-    rate_limit_per_day: int = 20
+    rate_limit_per_hour: int = 60
+    rate_limit_per_day: int = 300
     admin_token: str = ""
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 

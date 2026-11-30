@@ -326,6 +326,7 @@ async def test_series_and_game_search_and_analysis() -> None:
         youtube_api_key="test",
         gemini_api_key="test",
         gemini_model="gemini-test",
+        hltb_enabled=False,
     )
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_http_client] = override_http

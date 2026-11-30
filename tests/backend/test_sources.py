@@ -563,3 +563,109 @@ async def test_cheapshark_catalog_filters_hardware_future_and_dlc() -> None:
 
     assert [game.external_id for game in games] == ["10"]
     assert games[0].release_date == "2020-01-01"
+
+
+@pytest.mark.asyncio
+async def test_tmdb_facts_include_genre_age_runtime_and_providers() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/3/movie/693134":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 693134,
+                    "genres": [{"name": "Science Fiction"}, {"name": "Adventure"}],
+                    "runtime": 167,
+                },
+            )
+        if request.url.path == "/3/movie/693134/release_dates":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "iso_3166_1": "TR",
+                            "release_dates": [
+                                {
+                                    "certification": "13+",
+                                    "descriptors": [],
+                                }
+                            ],
+                        },
+                        {
+                            "iso_3166_1": "DE",
+                            "release_dates": [
+                                {
+                                    "certification": "12",
+                                    "descriptors": ["Violence", "Threat"],
+                                }
+                            ],
+                        },
+                    ]
+                },
+            )
+        if request.url.path == "/3/movie/693134/watch/providers":
+            return httpx.Response(
+                200,
+                json={
+                    "results": {
+                        "TR": {
+                            "flatrate": [
+                                {"provider_name": "Netflix"},
+                                {"provider_name": "Prime Video"},
+                            ]
+                        }
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    async with make_http(handler) as http:
+        client = TMDBClient(http, Settings(tmdb_read_token="test"))
+        facts = await client.facts("movie", 693134)
+
+    assert facts.genres == ["Science Fiction", "Adventure"]
+    assert facts.age_rating == "13+"
+    assert "Violence" in facts.age_reasons
+    assert facts.runtime_minutes == 167
+    assert facts.streaming_services == ["Netflix", "Prime Video"]
+
+
+@pytest.mark.asyncio
+async def test_steam_facts_include_age_reasons_and_steam() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "1245620": {
+                    "success": True,
+                    "data": {
+                        "type": "game",
+                        "name": "ELDEN RING",
+                        "genres": [
+                            {"description": "Action"},
+                            {"description": "RPG"},
+                        ],
+                        "required_age": "16",
+                        "content_descriptors": {
+                            "notes": "Contains violence and in-game purchases."
+                        },
+                        "ratings": {
+                            "pegi": {
+                                "rating": "16",
+                                "descriptors": "Violence\r\nIn-Game Purchases",
+                            }
+                        },
+                    },
+                }
+            },
+        )
+
+    async with make_http(handler) as http:
+        client = SteamClient(http, Settings())
+        facts = await client.facts(1245620)
+
+    assert facts.genres == ["Action", "RPG"]
+    assert facts.age_rating == "PEGI 16"
+    assert "Violence" in facts.age_reasons
+    assert "In-Game Purchases" in facts.age_reasons
+    assert facts.streaming_services == ["Steam"]

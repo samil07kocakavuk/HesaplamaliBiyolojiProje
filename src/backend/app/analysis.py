@@ -9,6 +9,7 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from .config import Settings
+from .facts import MediaFacts
 from .models import Category, Comment, Media, MediaSource, release_year
 
 
@@ -98,6 +99,7 @@ class Analysis(BaseModel):
     who_should_watch: list[str] = []
     who_should_skip: list[str] = []
     taste_guidance: TasteGuidance = Field(default_factory=TasteGuidance)
+    facts: MediaFacts = Field(default_factory=MediaFacts)
     similar_media: list[SimilarMedia] = Field(default_factory=list)
     rewatch_details: list[RewatchDetail] = Field(default_factory=list)
     data_quality: DataQuality
@@ -331,14 +333,34 @@ def validate_analysis(
         if not isinstance(item, dict):
             dropped += 1
             continue
-        urls = [url for url in item.get("source_urls", []) if url in allowed]
-        dropped += len(item.get("source_urls", [])) - len(urls)
+        title = item.get("title") or item.get("topic") or item.get("name")
+        detail = (
+            item.get("detail")
+            or item.get("description")
+            or item.get("text")
+            or item.get("summary")
+        )
+        raw_urls = (
+            item.get("source_urls")
+            or item.get("source_url")
+            or item.get("url")
+            or []
+        )
+        if isinstance(raw_urls, str):
+            raw_urls = [raw_urls]
+        urls = [url for url in raw_urls if url in allowed]
+        dropped += len(raw_urls) - len(urls)
+        if not title or not detail:
+            dropped += 1
+            continue
         basis = item.get("basis")
         if basis not in {"comments", "general"}:
             basis = "comments"
         if basis == "comments" and not urls:
             dropped += 1
             continue
+        item["title"] = str(title)[:160]
+        item["detail"] = str(detail)[:900]
         item["source_urls"] = [] if basis == "general" else urls[:3]
         item["basis"] = basis
         rewatch_details.append(item)
@@ -388,6 +410,18 @@ def validate_analysis(
             else "Less than half of the comments could be classified."
         )
     taste = payload.get("taste_guidance") or {}
+    if isinstance(taste, dict):
+        for direction in ("if_you_liked", "if_you_disliked"):
+            entries = taste.get(direction)
+            if not isinstance(entries, list):
+                continue
+            taste[direction] = [
+                {"title": entry, "reason": ""}
+                if isinstance(entry, str)
+                else entry
+                for entry in entries
+                if isinstance(entry, (str, dict)) and entry
+            ]
     if isinstance(taste, dict) and (
         taste.get("if_you_liked") or taste.get("if_you_disliked")
     ):

@@ -46,6 +46,8 @@ MediaPulse, seçilen film, dizi veya oyun için erişilebilir kamusal yorumları
 - **Opsiyonel web araştırması:** Gemini Google Search grounding ile ek web kaynakları; yalnızca grounding citation’larında dönen URL’ler kabul edilir. Kota yoksa özellik kapalıdır.
 - **Temizleme:** HTML temizliği, kısa/boş yorumların atılması, tekrar eden yorumların birleştirilmesi, kaynak URL’si olmayanların elenmesi.
 - **Kategoriye duyarlı analiz:** Gemini’ye film/dizi/oyun bağlamı ve ilgili değerlendirme boyutları verilir; genel eğilim, övülen/eleştirilen temalar ve kısa topluluk özeti üretilir.
+- **Yapım künyesi:** Tür, yaş derecelendirmesi ve varsa içerik nedenleri, film süresi, dizi sezon/bölüm sayısı, izleme platformları.
+- **Oyun süresi:** HowLongToBeat ana hikâye, ana+yan içerik ve %100 tamamlama süreleri; kaynak erişilemezse alan boş kalır.
 - **Duygu metresi:** Her yorum Gemini tarafından olumlu/kararsız/olumsuz etiketlenir; yüzdeler bu gerçek etiketlerden hesaplanır. Etiketleme kapsamı gösterilir.
 - **Karar:** Yeterli veri varsa yüzdelerden deterministik olarak film/dizi için `İzle / Kararsız / İzleme`, oyun için `Oyna / Kararsız / Oynama` üretilir; gerekçe ve “kişisel zevk farklı olabilir” uyarısı gösterilir.
 - **Spoiler kontrolü:** Spoiler’sız özet varsayılan görünür; spoiler’lı detay ayrı bir toggle arkasında tutulur.

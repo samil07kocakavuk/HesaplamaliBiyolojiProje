@@ -457,3 +457,45 @@ def test_validate_analysis_keeps_taste_and_verified_rewatch_details() -> None:
     assert analysis.rewatch_details[1].source_urls == []
     assert any("Taste" in item for item in analysis.data_quality.limitations)
     assert any("genel bilgi" in item for item in analysis.data_quality.limitations)
+
+
+def test_validate_analysis_normalizes_alternative_detail_fields() -> None:
+    comment = Comment(
+        source="tmdb",
+        text="A small background detail explains the character's choice.",
+        url="https://www.themoviedb.org/review/detail",
+    )
+    payload = {
+        "audience_consensus": "Audience consensus.",
+        "spoiler_free_summary": "Spoiler-free summary.",
+        "spoiler_section": {"summary": "Spoiler summary.", "details": []},
+        "praised_aspects": [],
+        "criticized_aspects": [],
+        "who_should_watch": [],
+        "who_should_skip": [],
+        "taste_guidance": {
+            "if_you_liked": ["Arrival"],
+            "if_you_disliked": [],
+        },
+        "rewatch_details": [
+            {
+                "name": "Background detail",
+                "description": "The background prop explains the final choice.",
+                "url": comment.url,
+                "basis": "comments",
+            }
+        ],
+        "comment_sentiments": [{"url": comment.url, "sentiment": "positive"}],
+        "data_quality": {"sufficient": True, "limitations": []},
+        "sources": [
+            {"platform": "tmdb", "url": comment.url, "title": "TMDB"}
+        ],
+    }
+
+    analysis, _ = validate_analysis(payload, [comment])
+
+    assert analysis.taste_guidance.if_you_liked[0].title == "Arrival"
+    assert analysis.rewatch_details[0].title == "Background detail"
+    assert analysis.rewatch_details[0].detail == (
+        "The background prop explains the final choice."
+    )

@@ -16,6 +16,7 @@ Video Unlisted veya Public olacak. Kamera zorunlu değil; ekran kaydı + sesli a
 5. Sonuç ekranında:
    - “Topluluğun büyük kısmı bu filmi izlemeye değer buluyor” karar cümlesi
    - **Duygu metresi**: olumlu / kararsız / olumsuz yüzdeleri
+   - Tür, yaş derecesi ve nedenleri, süre / sezon-bölüm, izleme platformu
    - En çok övülen 2 tema
    - En çok eleştirilen 2 tema
    - **Spoiler’sız özet**, sonra spoiler butonunu açıp **spoiler’lı detay**

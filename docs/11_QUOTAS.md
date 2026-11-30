@@ -11,8 +11,9 @@ Tarih: 2026-11-30
 | **YouTube Data API** | **100 `search.list`/gün** + 10.000 diğer unit/gün | 1 arama + en fazla 5 `commentThreads` | **~100 analiz/gün** (arama bucket’ı sınırı) |
 | **Trakt API** | 500 GET / 5 dk (client ID + IP) | 2 GET | ~250 analiz/5 dk; günlük sabit limit yok |
 | **TMDB API** | ~40 istek/sn soft limit; günlük kota yok | 2-3 istek | Pratikte sınırlayıcı değil |
+| **HowLongToBeat** | Resmi API yok; uygulama best-effort arama yapar | Oyun başına 1 arama, 12 sn timeout | Erişilemezse süre alanı boş kalır |
 | **Steam Store/Web API** | Anonim review çağrıları için düşük rate limit; 429 dönebilir | 1 arama + 1 detay + 1 review sayfası | Oyun analizlerinde pratik sınır; 429 kaynak hatası olarak raporlanır |
-| **Uygulama** | `DAILY_ANALYSIS_LIMIT=50`, IP başına 5/saat, 20/gün | 1 analiz | **50 analiz/gün global** |
+| **Uygulama** | `DAILY_ANALYSIS_LIMIT=50`, IP başına 60/saat, 300/gün | 1 analiz | **50 analiz/gün global** |
 
 ## Bugünkü gerçek kullanım
 
@@ -26,7 +27,7 @@ Local PostgreSQL:
 
 - Sağlayıcı tarafında en dar boğaz **YouTube araması: ~100 içerik/gün**.
 - Uygulama kendi limitiyle **50 analiz/gün**’de duruyor.
-- Tek bir IP **20 analiz/gün**, **5 analiz/saat** yapabilir.
+- Tek bir IP **300 analiz/gün**, **60 analiz/saat** yapabilir.
 - Aynı içerik + dil 24 saat cache’ten döner; ek kota harcamaz.
 - Katalog yanıtı 5 dakika bellekte cache’lenir; Steam aday doğrulaması ilk yüklemede ~20 AppDetails isteği harcar.
 

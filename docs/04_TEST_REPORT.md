@@ -29,7 +29,7 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 Son çalıştırma (2026-11-30):
 
-- `pytest tests/backend -q` → **39 passed**, 1 Starlette deprecation warning
+- `pytest tests/backend -q` → **42 passed**, 1 Starlette deprecation warning
 - `ruff check src/backend tests scripts` → **All checks passed**
 - `npx tsc --noEmit` → **başarılı**
 - `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
@@ -39,6 +39,10 @@ Son çalıştırma (2026-11-30):
 - Gemini Google Search grounding → mevcut API anahtarında **429 kota**; özellik varsayılan kapalı ve analiz akışını bloklamıyor
 - Gerçek Gemini taste/detail smoke (Dune: Part Two) → 4 zevk eşleşmesi, yorum kaynaklı + genel bilgi detayları; **21.4 sn**, 17.131 token; kaynak uydurma elendi
 - Benzer medya resolver → film önerileri TMDB araması + recommendations ile, oyun önerileri Steam araması + AppDetails ile gerçek `external_id`/poster kayıtlarına çözüldü; 5 film ve 3 oyun testi geçti
+- TMDB künye testi → tür, yaş 13+, içerik nedenleri, 167 dk süre ve TR platformları
+- Steam künye testi → tür, PEGI 16, içerik nedenleri ve Steam platformu
+- Gerçek Dune künyesi → 13+, Violence/Threat/Stressful Scenes/Fear, 167 dk, TV+/HBO Max; 18.7 sn
+- Gerçek RDR2 künyesi → Action/Adventure, PEGI 18, Strong Language/Violence/Gambling, Steam; HLTB ana 50s 45dk, yan 84s 36dk, %100 196s 18dk
 - Yayın filtresi → TMDB 2999 tarihli film ve Steam `coming_soon` oyunu katalog/arama sonucundan çıkarıldı
 - Gerçek dizi analizi (Breaking Bad) → **58/58 yorum etiketlendi**, 9 kaynak (3 TMDB + 3 Trakt + 3 YouTube), **11.8 sn**, olumlu karar
 - Gerçek oyun analizi (ELDEN RING) → **50/50 yorum etiketlendi**, 7 kaynak (4 Steam + 3 YouTube), **14.4 sn**, “Oyna” kararı; Steam + YouTube kaynakları UI’da görüldü
@@ -100,6 +104,9 @@ Kapsanan davranışlar:
 39. Gelecek tarihli TMDB ve `coming_soon` Steam içeriklerinin filtrelenmesi.
 40. Sayfalı katalog: offset/limit, next_offset ve has_more davranışı.
 41. CheapShark katalog filtresi: gelecek tarih, Steam Deck/Machine ve soundtrack kayıtlarının elenmesi.
+42. Gemini’nin alternatif `description/url` alanlarının rewatch detaylarına normalize edilmesi; şema hatasının analizi düşürmemesi.
+43. TMDB künyesi: tür, yaş derecesi/nedenleri, süre, sezon/bölüm, izleme platformları.
+44. Steam künyesi: tür, PEGI/ESRB yaş derecesi, içerik nedenleri ve platform.
 
 ## Bilinen Kısıtlar
 

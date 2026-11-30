@@ -6,6 +6,7 @@ from typing import Any, Literal
 import httpx
 
 from ..config import Settings
+from ..facts import MediaFacts, age_reason_fallback
 from ..models import Comment, Media, is_released
 from ..text import clean_text
 
@@ -178,6 +179,128 @@ class TMDBClient:
             label = "dizi" if category == "series" else "film"
             raise TMDBError(f"TMDB {label} henüz yayınlanmadı: {external_id}")
         return media
+
+
+    async def facts(
+        self, category: CatalogueCategory, external_id: int
+    ) -> MediaFacts:
+        if category not in {"movie", "series"}:
+            raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
+        params: dict[str, Any] = {"language": "en-US"}
+        params.update(self._params())
+        endpoint = "tv" if category == "series" else "movie"
+        detail_url = f"{self.BASE_URL}/{endpoint}/{external_id}"
+        rating_url = (
+            f"{detail_url}/content_ratings"
+            if category == "series"
+            else f"{detail_url}/release_dates"
+        )
+        providers_url = f"{detail_url}/watch/providers"
+
+        detail_response, rating_response, provider_response = await asyncio.gather(
+            self.http.get(detail_url, params=params, headers=self._headers()),
+            self.http.get(rating_url, params=params, headers=self._headers()),
+            self.http.get(
+                providers_url,
+                params={**self._params(), "watch_region": "TR"},
+                headers=self._headers(),
+            ),
+            return_exceptions=True,
+        )
+        if isinstance(detail_response, Exception):
+            raise TMDBError(f"TMDB detayları alınamadı: {external_id}")
+        detail_response.raise_for_status()
+        detail = detail_response.json()
+
+        genres = [
+            str(item.get("name"))
+            for item in detail.get("genres", [])
+            if item.get("name")
+        ]
+        runtime = detail.get("runtime")
+        seasons = detail.get("number_of_seasons")
+        episodes = detail.get("number_of_episodes")
+        if category == "series":
+            run_times = detail.get("episode_run_time") or []
+            runtime = (
+                run_times[0]
+                if run_times
+                else (detail.get("last_episode_to_air") or {}).get("runtime")
+            )
+            seasons = int(seasons) if seasons is not None else None
+            episodes = int(episodes) if episodes is not None else None
+
+        age_rating = ""
+        age_reasons: list[str] = []
+        if not isinstance(rating_response, Exception):
+            rating_response.raise_for_status()
+            rating_payload = rating_response.json()
+            if category == "series":
+                rows = rating_payload.get("results", [])
+                preferred = ["TR", "US", "GB", "DE"]
+                selected = min(
+                    rows,
+                    key=lambda row: preferred.index(row.get("iso_3166_1"))
+                    if row.get("iso_3166_1") in preferred
+                    else len(preferred),
+                    default=None,
+                )
+                if selected and selected.get("rating"):
+                    age_rating = str(selected["rating"])
+                for row in rows:
+                    for descriptor in row.get("descriptors") or []:
+                        if descriptor and descriptor not in age_reasons:
+                            age_reasons.append(str(descriptor))
+            else:
+                rows = rating_payload.get("results", [])
+                preferred = ["TR", "US", "GB", "DE"]
+                chosen = None
+                for country in preferred:
+                    for row in rows:
+                        if row.get("iso_3166_1") != country:
+                            continue
+                        for release in row.get("release_dates", []):
+                            if release.get("certification"):
+                                chosen = release
+                                break
+                        if chosen:
+                            break
+                    if chosen:
+                        break
+                if chosen:
+                    age_rating = str(chosen.get("certification") or "")
+                for row in rows:
+                    for release in row.get("release_dates", []):
+                        for descriptor in release.get("descriptors") or []:
+                            if descriptor and descriptor not in age_reasons:
+                                age_reasons.append(str(descriptor))
+
+        streaming: list[str] = []
+        if not isinstance(provider_response, Exception):
+            provider_response.raise_for_status()
+            regions = provider_response.json().get("results", {})
+            region = regions.get("TR") or regions.get("US") or {}
+            for key in ("flatrate", "free", "ads", "rent", "buy"):
+                for provider in region.get(key, []) or []:
+                    name = provider.get("provider_name")
+                    if name and name not in streaming:
+                        streaming.append(str(name))
+                if streaming:
+                    break
+
+        if age_rating and not age_reasons:
+            fallback = age_reason_fallback(age_rating)
+            if fallback:
+                age_reasons.append(fallback)
+        return MediaFacts(
+            genres=genres,
+            age_rating=age_rating,
+            age_reasons=age_reasons[:5],
+            runtime_minutes=int(runtime) if runtime else None,
+            seasons=seasons,
+            episodes=episodes,
+            streaming_services=streaming[:5],
+        )
 
     async def reviews(
         self,

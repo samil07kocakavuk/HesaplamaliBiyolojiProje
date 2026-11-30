@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from datetime import datetime, timezone
 
 import httpx
 
 from ..config import Settings
+from ..facts import MediaFacts, age_reason_fallback
 from ..models import Comment, Media, is_released, release_year
 from ..text import clean_text
 
@@ -264,6 +266,45 @@ class SteamClient:
         if not is_released(media.release_date):
             raise SteamError(f"Steam oyunu henüz yayınlanmadı: {app_id}")
         return media
+
+    async def facts(self, app_id: int) -> MediaFacts:
+        data = await self._details(app_id)
+        genres = [
+            str(item.get("description"))
+            for item in data.get("genres", [])
+            if item.get("description")
+        ]
+        ratings = data.get("ratings") or {}
+        age_rating = ""
+        age_reasons: list[str] = []
+        for key in ("pegi", "esrb", "usk", "oflc", "dejus"):
+            rating = ratings.get(key) or {}
+            if not rating.get("rating"):
+                continue
+            label = str(rating["rating"]).upper()
+            age_rating = f"{key.upper()} {label}"
+            for descriptor in re.split(r"[\r\n]+", str(rating.get("descriptors") or "")):
+                descriptor = descriptor.strip()
+                if descriptor and descriptor not in age_reasons:
+                    age_reasons.append(descriptor)
+            break
+        if not age_rating and data.get("required_age"):
+            age_rating = f"{data['required_age']}+"
+        notes = (data.get("content_descriptors") or {}).get("notes") or ""
+        for note in re.split(r"[\r\n]+", str(notes)):
+            note = note.strip()
+            if note and note not in age_reasons:
+                age_reasons.append(note)
+        if age_rating and not age_reasons:
+            fallback = age_reason_fallback(age_rating)
+            if fallback:
+                age_reasons.append(fallback)
+        return MediaFacts(
+            genres=genres,
+            age_rating=age_rating,
+            age_reasons=age_reasons[:8],
+            streaming_services=["Steam"],
+        )
 
     async def reviews(self, app_id: int, limit: int = 30) -> list[Comment]:
         payload = {

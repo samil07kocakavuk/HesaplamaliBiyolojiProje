@@ -14,5 +14,5 @@
 9. Katalog kuralları: yalnızca yayınlanmış içerik; gelecek çıkışlı/`coming_soon`, DLC, donanım ve abonelik kayıtları elenir. Katalog `offset/limit` ile 30’ar kart sayfalanır; oyunlar popülerlik sırasıyla başlar.
 10. UI kuralları: kategori switch’i tek grid’i değiştirir; kaynak URL’leri gösterilmez; analiz başına tek “Faydalı / Faydalı değil” oyu bulunur; AI çalışırken spinner görünür.
 11. Kaynak sınırlamaları üründe açıkça gösterilir: Trakt/TMDB/Steam/YouTube kitleleri tüm izleyicileri temsil etmez; yüzdeler istatistiksel temsil olarak sunulmaz.
-12. Maliyet kontrolü: cache, günlük bütçe, IP rate limit ve maksimum yorum sayısı olmadan public deploy yapılmaz.
+12. Maliyet kontrolü: cache, günlük bütçe, IP rate limit (varsayılan 60/saat, 300/gün) ve maksimum yorum sayısı olmadan public deploy yapılmaz.
 13. Kullanıcı açıkça istemedikçe deploy/demo/submission işlemi yapılmaz. Commit/push yalnızca kullanıcı talimatıyla ve secret taramasından sonra yapılır.

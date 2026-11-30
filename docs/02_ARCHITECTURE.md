@@ -156,6 +156,14 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
   ],
   "who_should_watch": ["..."],
   "who_should_skip": ["..."],
+  "facts": {
+    "genres": ["Science Fiction", "Adventure"],
+    "age_rating": "13+",
+    "age_reasons": ["Violence", "Threat"],
+    "runtime_minutes": 167,
+    "streaming_services": ["Netflix"],
+    "hltb_main_hours": null
+  },
   "taste_guidance": {
     "if_you_liked": [{"title": "Benzer yapım", "reason": "..."}],
     "if_you_disliked": [{"title": "Benzer yapım", "reason": "..."}]

@@ -82,9 +82,7 @@ a {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 230px;
-  gap: 56px;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
   padding: 48px 0 38px;
 }
 
@@ -126,51 +124,6 @@ h1 em {
   color: var(--muted);
   font-size: 0.98rem;
   line-height: 1.68;
-}
-
-.hero-aside {
-  align-self: end;
-  border-left: 1px solid var(--border);
-  padding-left: 22px;
-}
-
-.aside-label {
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.16em;
-}
-
-.hero-aside ul {
-  display: grid;
-  gap: 7px;
-  margin: 14px 0 24px;
-  padding: 0;
-  list-style: none;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-}
-
-.hero-aside li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px dotted var(--border);
-  padding-bottom: 7px;
-}
-
-.hero-aside li span {
-  color: var(--muted);
-  font-size: 0.6rem;
-}
-
-.hero-aside p {
-  margin: 0;
-  color: var(--muted);
-  font-family: var(--display);
-  font-size: 1.05rem;
-  line-height: 1.3;
 }
 
 .category-switch {
@@ -610,14 +563,14 @@ button.primary:disabled {
 }
 
 .selected-thumb {
-  width: 58px;
+  width: 72px;
   aspect-ratio: 2 / 3;
   border: 1px solid var(--border);
   object-fit: cover;
 }
 
 .selected-thumb.game {
-  width: 96px;
+  width: 132px;
   aspect-ratio: 460 / 215;
 }
 
@@ -804,6 +757,47 @@ button.primary:disabled {
   color: var(--muted);
   font-size: 0.78rem;
   line-height: 1.5;
+}
+
+.facts-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--border);
+  margin: 18px 0 4px;
+}
+
+.fact {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  background: var(--panel-2);
+  padding: 12px 14px;
+}
+
+.fact > span {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.fact > strong {
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.fact > em {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-style: normal;
+  line-height: 1.4;
 }
 
 .verdict-card {
@@ -1289,22 +1283,22 @@ button.primary:disabled {
 }
 
 .similar-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 14px;
-  overflow-x: auto;
-  padding: 3px 2px 12px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  padding: 3px 0 12px;
 }
 
 .similar-row .media-card {
-  flex: 0 0 190px;
-  width: 190px;
+  width: 100%;
 }
 
-.similar-row .media-card.game {
-  flex-basis: 260px;
-  width: 260px;
+.similar-row .media-meta strong {
+  min-height: 2.6em;
+}
+
+.similar-row .media-meta .media-reason {
+  min-height: 2.7em;
 }
 
 .media-meta .media-reason {
@@ -1339,20 +1333,7 @@ button.primary:disabled {
 
   .hero-grid {
     grid-template-columns: 1fr;
-    gap: 28px;
     padding: 34px 0 28px;
-  }
-
-  .hero-aside {
-    border-top: 1px solid var(--border);
-    border-left: 0;
-    padding-top: 18px;
-    padding-left: 0;
-  }
-
-  .hero-aside ul {
-    grid-template-columns: 1fr 1fr;
-    gap: 6px 18px;
   }
 
   .category-switch {
@@ -1391,15 +1372,7 @@ button.primary:disabled {
     gap: 4px;
   }
 
-  .similar-row .media-card {
-    flex-basis: 160px;
-    width: 160px;
-  }
 
-  .similar-row .media-card.game {
-    flex-basis: 230px;
-    width: 230px;
-  }
 
   .analyze-card,
   .result {
@@ -1419,7 +1392,48 @@ button.primary:disabled {
   }
 
   .result-head,
-  .verdict-card {
+  .facts-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--border);
+  margin: 18px 0 4px;
+}
+
+.fact {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  background: var(--panel-2);
+  padding: 12px 14px;
+}
+
+.fact > span {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.fact > strong {
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.fact > em {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-style: normal;
+  line-height: 1.4;
+}
+
+.verdict-card {
     flex-direction: column;
     align-items: flex-start;
   }
