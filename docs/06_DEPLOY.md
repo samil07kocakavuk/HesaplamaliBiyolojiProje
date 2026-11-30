@@ -4,7 +4,16 @@
 
 1. Neon’da proje oluştur.
 2. Connection string’i **olduğu gibi** kopyala (`postgresql://...?...sslmode=require`).
-3. `DATABASE_URL` olarak Render’a gir. Uygulama bunu otomatik olarak `postgresql+asyncpg://...?ssl=require` biçimine normalize eder.
+3. `DATABASE_URL` olarak Render/HF Space’e gir. Uygulama bunu otomatik olarak `postgresql+asyncpg://...?ssl=require` biçimine normalize eder.
+
+Alternatif olarak repo kökünde Neon CLI ile proje bağlanabilir:
+
+```bash
+npx --yes neon@latest init -y --org-id <org-id> --project-id <project-id> --branch production --services postgres
+npx --yes neon@latest deploy
+```
+
+Bu komut `neon.ts` oluşturur ve `DATABASE_URL`’i `.env`’e çeker; `.neon` gitignore’dadır.
 
 ## 2. Backend — Render
 

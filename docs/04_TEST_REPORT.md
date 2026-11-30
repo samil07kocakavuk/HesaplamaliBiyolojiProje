@@ -45,6 +45,7 @@ Son çalıştırma (2026-11-29):
 - V2 gerçek analiz (Oppenheimer) → **73/73 yorum etiketlendi**, %82 olumlu / %7 kararsız / %8 olumsuz, karar **İzle**, 14.4 sn, 15.841 token
 - V2 UI (Dune) → 63/63 etiket, %54/%22/%24, karar **Kararsız**, 12.4 sn; spoiler toggle ve kime göre bölümleri görüldü
 - Kaynak oylama → aynı ziyaretçi 👍 1 → 👎 1 olarak güncelledi; sayaçlar doğru
+- Neon production branch → tablolar oluşturuldu; `/health` **200**, gerçek analiz **13.4 sn**, DB’de 1 analiz + 3 kaynak + 1 usage kaydı
 - Maliyet (Gemini 3.5 Flash-Lite, ücretli tier) → **~$0.005-0.017/film**; ücretsiz tier’da **$0**
 - YouTube kaynağı → 30 yorum/analiz ile sınırlandı; 3 kaynaklı UI doğrulandı
 - Docker Compose config → geçerli
