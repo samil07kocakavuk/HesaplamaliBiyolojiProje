@@ -9,7 +9,7 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from .config import Settings
-from .models import Comment, Movie
+from .models import Category, Comment, Media, MediaSource, release_year
 
 
 class AnalysisError(RuntimeError):
@@ -19,7 +19,7 @@ class AnalysisError(RuntimeError):
 Sentiment = Literal["positive", "mixed", "negative", "insufficient"]
 Verdict = Literal["watch", "maybe", "skip"]
 CommentSentiment = Literal["positive", "neutral", "negative"]
-Platform = Literal["trakt", "tmdb", "youtube"]
+Platform = Literal["trakt", "tmdb", "youtube", "steam", "web"]
 
 
 class Aspect(BaseModel):
@@ -57,6 +57,33 @@ class SpoilerSection(BaseModel):
     details: list[str] = []
 
 
+class SimilarTitle(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    reason: str = Field(default="", max_length=400)
+
+
+class TasteGuidance(BaseModel):
+    if_you_liked: list[SimilarTitle] = Field(default_factory=list)
+    if_you_disliked: list[SimilarTitle] = Field(default_factory=list)
+
+
+class RewatchDetail(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    detail: str = Field(min_length=1, max_length=900)
+    source_urls: list[str] = Field(default_factory=list)
+    basis: Literal["comments", "general"] = "comments"
+
+
+class SimilarMedia(BaseModel):
+    category: Category
+    source: MediaSource
+    external_id: str
+    title: str
+    release_date: str = ""
+    image_url: str = ""
+    reason: str = ""
+
+
 class Analysis(BaseModel):
     overall_sentiment: Sentiment
     verdict: Verdict
@@ -70,18 +97,53 @@ class Analysis(BaseModel):
     criticized_aspects: list[Aspect] = []
     who_should_watch: list[str] = []
     who_should_skip: list[str] = []
+    taste_guidance: TasteGuidance = Field(default_factory=TasteGuidance)
+    similar_media: list[SimilarMedia] = Field(default_factory=list)
+    rewatch_details: list[RewatchDetail] = Field(default_factory=list)
     data_quality: DataQuality
     sources: list[SourceRef] = []
 
 
-def build_prompt(movie: Movie, comments: list[Comment], language: str = "English") -> str:
+CATEGORY_CONTEXT: dict[Category, dict[str, str]] = {
+    "movie": {
+        "subject": "film",
+        "audience": "viewers",
+        "action": "watch",
+        "aspects": "story, acting, directing, visuals, music, and pacing",
+    },
+    "series": {
+        "subject": "TV series",
+        "audience": "viewers",
+        "action": "watch",
+        "aspects": (
+            "story, characters, acting, season consistency, pacing, and episode structure"
+        ),
+    },
+    "game": {
+        "subject": "video game",
+        "audience": "players",
+        "action": "play",
+        "aspects": (
+            "gameplay, graphics, performance and optimization, story, content and "
+            "updates, monetization, and multiplayer"
+        ),
+    },
+}
+
+
+def build_prompt(media: Media, comments: list[Comment], language: str = "English") -> str:
     payload = [comment.for_prompt() for comment in comments]
-    year = movie.release_date[:4] if movie.release_date else "unknown"
+    year = release_year(media.release_date) or "unknown"
+    context = CATEGORY_CONTEXT[media.category]
+    subject = context["subject"]
+    platforms = '"trakt" | "tmdb" | "youtube" | "steam" | "web"'
     return f"""You are MediaPulse, an audience-opinion analysis system.
 
-Analyze ONLY the audience comments provided below for "{movie.title}" ({year}).
-Do not use outside knowledge. Do not invent quotes, reviews, sources or URLs.
-Do not treat these comments as representative of all viewers.
+Analyze the audience comments provided below for the {subject} "{media.title}" ({year}).
+Use ONLY the comments for sentiment, consensus and praised/criticized aspects.
+For `taste_guidance` and general-knowledge `rewatch_details`, you may use widely
+known general knowledge about this exact work; never invent quotes, sources or URLs.
+Do not treat these comments as representative of all {context["audience"]}.
 
 Return one JSON object with exactly this shape:
 {{
@@ -107,11 +169,27 @@ Return one JSON object with exactly this shape:
   ],
   "who_should_watch": ["2-3 short bullets in {language}"],
   "who_should_skip": ["2-3 short bullets in {language}"],
+  "taste_guidance": {{
+    "if_you_liked": [
+      {{"title": "well-known comparable title", "reason": "1 sentence in {language}"}}
+    ],
+    "if_you_disliked": [
+      {{"title": "well-known comparable title", "reason": "1 sentence in {language}"}}
+    ]
+  }},
+  "rewatch_details": [
+    {{
+      "title": "short detail title in {language}",
+      "detail": "unnoticed detail or foreshadowing clue, 1-3 sentences in {language}",
+      "source_urls": ["url"],
+      "basis": "comments" | "general"
+    }}
+  ],
   "comment_sentiments": [
     {{"url": "exact input URL", "sentiment": "positive" | "neutral" | "negative"}}
   ],
   "data_quality": {{"sufficient": true, "limitations": ["..."]}},
-  "sources": [{{"platform": "trakt" | "tmdb" | "youtube", "url": "url", "title": "short label"}}]
+  "sources": [{{"platform": {platforms}, "url": "url", "title": "short label"}}]
 }}
 
 Rules:
@@ -121,10 +199,23 @@ Rules:
 - Use only URLs present in the input comments.
 - Every aspect must cite at least one URL from the input comments.
 - Prefer recurring themes over one-off opinions; return 4-5 praised and 4-5 criticized aspects.
+- Focus on aspects relevant to a {subject}: {context["aspects"]}.
+- who_should_watch/who_should_skip mean which {context["audience"]}
+  should {context["action"]} it.
+- taste_guidance: 4-5 widely known comparable {subject} titles for
+  "if_you_liked"; 2-3 for "if_you_disliked".
+  "if_you_liked" means works a fan of this item probably enjoyed; "if_you_disliked"
+  means works a detractor probably disliked. Use general knowledge only here;
+  do not add these titles to `sources`. Omit a direction if you are not confident.
+- rewatch_details: 3-5 details, foreshadowing clues, callbacks or small touches.
+  If the detail is supported by an input comment, set basis="comments" and cite
+  its URL. Only use basis="general" for widely known, high-confidence details;
+  source_urls must then be empty. Never invent facts or URLs.
 - Do not calculate percentages; the application calculates them from your labels.
 - spoiler_free_summary must not reveal plot twists, endings, deaths, or major reveals.
 - spoiler_section may contain spoilers; it is hidden behind a user toggle.
 - If there are too few relevant comments, set data_quality.sufficient to false.
+- Use neutral, non-offensive wording; do not invent slang or explicit terms.
 - Write all reader-facing text in {language}.
 
 Comments:
@@ -140,20 +231,30 @@ def _platform_for_url(url: str) -> Platform | None:
         return "tmdb"
     if "youtube.com" in host or "youtu.be" in host:
         return "youtube"
+    if "steamcommunity.com" in host or "steampowered.com" in host:
+        return "steam"
+    scheme = urlparse(url).scheme.casefold()
+    if scheme in {"http", "https"} and host:
+        return "web"
     return None
 
 
 def _verdict_for(
-    positive: int, neutral: int, negative: int, labeled: int, language: str
+    positive: int,
+    neutral: int,
+    negative: int,
+    labeled: int,
+    language: str,
+    category: Category = "movie",
 ) -> tuple[Sentiment, Verdict, str]:
     if labeled < 5:
         if language.lower().startswith("turk"):
             reason = (
                 "Yeterli sayıda sınıflandırılmış yorum yok; "
-                "bu yüzden net bir izleme kararı vermiyorum."
+                "bu yüzden net bir karar vermiyorum."
             )
         else:
-            reason = "There are not enough classified comments to make a confident watch decision."
+            reason = "There are not enough classified comments to make a confident decision."
         return "insufficient", "maybe", reason
 
     positive_pct = positive / labeled
@@ -174,22 +275,27 @@ def _verdict_for(
         verdict = "maybe"
 
     if language.lower().startswith("turk"):
+        audience = "oyuncu" if category == "game" else "izleyici"
         reason = (
             f"Sınıflandırılan {labeled} yorumun %{round(positive_pct * 100)}’i olumlu, "
-            f"%{round(negative_pct * 100)}’i olumsuz. Bu, genel izleyici eğilimidir; "
+            f"%{round(negative_pct * 100)}’i olumsuz. Bu, genel {audience} eğilimidir; "
             "kişisel zevk ve tür tercihi farklı olabilir."
         )
     else:
+        audience = "player" if category == "game" else "audience"
         reason = (
             f"Of {labeled} classified comments, {round(positive_pct * 100)}% are positive "
-            f"and {round(negative_pct * 100)}% are negative. This is the general audience "
+            f"and {round(negative_pct * 100)}% are negative. This is the general {audience} "
             "trend; personal taste and genre preference may differ."
         )
     return sentiment, verdict, reason
 
 
 def validate_analysis(
-    payload: dict, comments: list[Comment], language: str = "tr"
+    payload: dict,
+    comments: list[Comment],
+    language: str = "tr",
+    category: Category = "movie",
 ) -> tuple[Analysis, int]:
     allowed = {comment.url for comment in comments}
     dropped = 0
@@ -216,6 +322,28 @@ def validate_analysis(
         sources.append({"platform": platform, "url": url, "title": source.get("title", "")})
     payload["sources"] = sources[:10]
 
+    rewatch_details: list[dict] = []
+    rewatch_items = payload.get("rewatch_details", [])
+    if not isinstance(rewatch_items, list):
+        rewatch_items = []
+        dropped += 1
+    for item in rewatch_items:
+        if not isinstance(item, dict):
+            dropped += 1
+            continue
+        urls = [url for url in item.get("source_urls", []) if url in allowed]
+        dropped += len(item.get("source_urls", [])) - len(urls)
+        basis = item.get("basis")
+        if basis not in {"comments", "general"}:
+            basis = "comments"
+        if basis == "comments" and not urls:
+            dropped += 1
+            continue
+        item["source_urls"] = [] if basis == "general" else urls[:3]
+        item["basis"] = basis
+        rewatch_details.append(item)
+    payload["rewatch_details"] = rewatch_details
+
     labels: dict[str, str] = {}
     for item in payload.get("comment_sentiments", []):
         url = item.get("url", "")
@@ -231,24 +359,48 @@ def validate_analysis(
     labeled = len(labels)
     total = len(comments)
     coverage = round(labeled / total, 3) if total else 0.0
-    overall, verdict, reason = _verdict_for(positive, neutral, negative, labeled, language)
+    overall, verdict, reason = _verdict_for(
+        positive, neutral, negative, labeled, language, category
+    )
 
     quality = payload.setdefault("data_quality", {})
     if not isinstance(quality, dict):
         quality = {"sufficient": False, "limitations": []}
         payload["data_quality"] = quality
     limitations = list(quality.get("limitations") or [])
-    limitations.append(
-        "Yüzdeler, model tarafından etiketlenen yorumlara dayanır; tüm izleyicileri temsil etmez."
-        if language.lower().startswith("turk")
-        else "Percentages are based on model-labelled comments and do not represent all viewers."
-    )
+    if language.lower().startswith("turk"):
+        audience = "oyuncuları" if category == "game" else "izleyicileri"
+        limitations.append(
+            "Yüzdeler, model tarafından etiketlenen yorumlara dayanır; "
+            f"tüm {audience} temsil etmez."
+        )
+    else:
+        audience = "players" if category == "game" else "viewers"
+        limitations.append(
+            "Percentages are based on model-labelled comments and do not represent "
+            f"all {audience}."
+        )
     if coverage < 0.5:
         quality["sufficient"] = False
         limitations.append(
             "Yorumların yarısından azı sınıflandırılabildi."
             if language.lower().startswith("turk")
             else "Less than half of the comments could be classified."
+        )
+    taste = payload.get("taste_guidance") or {}
+    if isinstance(taste, dict) and (
+        taste.get("if_you_liked") or taste.get("if_you_disliked")
+    ):
+        limitations.append(
+            "Taste eşleşmeleri modelin genel bilgisine dayanır; izleyici yorumu değildir."
+            if language.lower().startswith("turk")
+            else "Taste matches use general model knowledge, not audience comments."
+        )
+    if any(item.get("basis") == "general" for item in rewatch_details):
+        limitations.append(
+            "Bazı yeniden izleme detayları modelin genel bilgisine dayanır."
+            if language.lower().startswith("turk")
+            else "Some rewatch details use general model knowledge."
         )
     quality["limitations"] = limitations
 
@@ -291,14 +443,14 @@ def _extract_json(text: str) -> dict:
 async def summarize(
     http: httpx.AsyncClient,
     settings: Settings,
-    movie: Movie,
+    media: Media,
     comments: list[Comment],
     language: str = "English",
 ) -> tuple[Analysis, dict]:
     if not settings.gemini_api_key:
         raise AnalysisError("GEMINI_API_KEY doldurulmalı.")
 
-    prompt = build_prompt(movie, comments, language)
+    prompt = build_prompt(media, comments, language)
     fallbacks = [
         model.strip()
         for model in settings.gemini_fallback_models.split(",")
@@ -330,7 +482,9 @@ async def summarize(
         except (KeyError, IndexError) as exc:
             raise AnalysisError("Gemini yanıtında içerik bulunamadı.") from exc
 
-        analysis, dropped = validate_analysis(_extract_json(text), comments, language)
+        analysis, dropped = validate_analysis(
+            _extract_json(text), comments, language, media.category
+        )
         usage = data.get("usageMetadata", {})
         usage["dropped_invalid_source_links"] = dropped
         usage["model_used"] = model

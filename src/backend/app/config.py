@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_fallback_models: str = "gemini-3.1-flash-lite"
+    gemini_web_search_enabled: bool = False
+    gemini_web_search_max_opinions: int = 12
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/mediapulse"
 

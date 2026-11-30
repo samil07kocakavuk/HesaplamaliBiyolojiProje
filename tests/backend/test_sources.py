@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
 from src.backend.app.config import Settings
+from src.backend.app.integrations.steam import SteamClient, SteamError
 from src.backend.app.integrations.tmdb import TMDBClient
 from src.backend.app.integrations.trakt import TraktClient
 from src.backend.app.integrations.youtube import YouTubeClient
@@ -14,7 +17,7 @@ def make_http(handler):
 
 
 @pytest.mark.asyncio
-async def test_tmdb_search_and_reviews() -> None:
+async def test_tmdb_movie_search_and_reviews() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/search/movie"):
             return httpx.Response(
@@ -25,6 +28,8 @@ async def test_tmdb_search_and_reviews() -> None:
                             "id": 693134,
                             "title": "Dune: Part Two",
                             "release_date": "2024-03-01",
+                            "poster_path": "/poster.jpg",
+                            "vote_count": 5000,
                         }
                     ]
                 },
@@ -47,17 +52,67 @@ async def test_tmdb_search_and_reviews() -> None:
 
     async with make_http(handler) as http:
         client = TMDBClient(http, Settings(tmdb_read_token="test"))
-        movie = await client.search_movie("Dune: Part Two", 2024)
-        reviews = await client.reviews(movie.tmdb_id)
+        movies = await client.search("movie", "Dune: Part Two", 2024)
+        reviews = await client.reviews("movie", int(movies[0].external_id))
 
-    assert movie.tmdb_id == 693134
+    assert movies[0].external_id == "693134"
+    assert movies[0].category == "movie"
+    assert movies[0].image_url == "https://image.tmdb.org/t/p/w500/poster.jpg"
     assert reviews[0].text == "Great visuals, weak pacing."
     assert reviews[0].source == "tmdb"
 
 
 @pytest.mark.asyncio
-async def test_trakt_comments() -> None:
+async def test_tmdb_series_search_and_reviews() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search/tv"):
+            assert request.url.params["first_air_date_year"] == "2008"
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": 1396,
+                            "name": "Breaking Bad",
+                            "first_air_date": "2008-01-20",
+                            "poster_path": "/bb.jpg",
+                            "vote_count": 20000,
+                        }
+                    ]
+                },
+            )
+        if request.url.path.endswith("/tv/1396/reviews"):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "author": "viewer",
+                            "content": "A slow start that becomes unforgettable.",
+                            "url": "https://www.themoviedb.org/review/2",
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    async with make_http(handler) as http:
+        client = TMDBClient(http, Settings(tmdb_read_token="test"))
+        series = await client.search("series", "Breaking Bad", 2008)
+        reviews = await client.reviews("series", 1396)
+
+    assert series[0].external_id == "1396"
+    assert series[0].category == "series"
+    assert series[0].title == "Breaking Bad"
+    assert reviews[0].url == "https://www.themoviedb.org/review/2"
+
+
+@pytest.mark.asyncio
+async def test_trakt_movie_and_show_comments() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
         if request.url.path == "/search/tmdb/693134":
             return httpx.Response(200, json=[{"movie": {"ids": {"trakt": 42}}}])
         if request.url.path == "/movies/42/comments":
@@ -73,15 +128,31 @@ async def test_trakt_comments() -> None:
                     }
                 ],
             )
+        if request.url.path == "/search/tmdb/1396":
+            return httpx.Response(200, json=[{"show": {"ids": {"trakt": 1388}}}])
+        if request.url.path == "/shows/1388/comments":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": 8,
+                        "comment": "The character arcs are exceptional.",
+                        "likes": 30,
+                        "user": {"username": "show-user"},
+                    }
+                ],
+            )
         return httpx.Response(404)
 
     async with make_http(handler) as http:
         client = TraktClient(http, Settings(trakt_client_id="test"))
-        comments = await client.comments_for_tmdb(693134)
+        movie_comments = await client.comments_for_tmdb(693134)
+        show_comments = await client.comments_for_tmdb(1396, "series")
 
-    assert comments[0].source == "trakt"
-    assert comments[0].likes == 12
-    assert comments[0].url == "https://trakt.tv/comments/7"
+    assert movie_comments[0].url == "https://trakt.tv/comments/7"
+    assert show_comments[0].source == "trakt"
+    assert show_comments[0].likes == 30
+    assert any("type=show" in str(request.url) for request in requests)
 
 
 @pytest.mark.asyncio
@@ -124,13 +195,13 @@ async def test_youtube_comments_respects_total_cap() -> None:
 
 
 @pytest.mark.asyncio
-async def test_youtube_comments() -> None:
+async def test_youtube_comments_include_category_in_query() -> None:
+    queries: list[str] = []
+
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/search"):
-            return httpx.Response(
-                200,
-                json={"items": [{"id": {"videoId": "abc123"}}]},
-            )
+            queries.append(request.url.params["q"])
+            return httpx.Response(200, json={"items": [{"id": {"videoId": "abc123"}}]})
         if request.url.path.endswith("/commentThreads"):
             return httpx.Response(
                 200,
@@ -156,10 +227,105 @@ async def test_youtube_comments() -> None:
 
     async with make_http(handler) as http:
         client = YouTubeClient(http, Settings(youtube_api_key="test"))
-        comments = await client.comments_for_title("Dune: Part Two", 2024)
+        comments = await client.comments_for_title(
+            "Breaking Bad", 2008, category="series"
+        )
 
+    assert "TV series" in queries[0]
     assert comments[0].source == "youtube"
     assert comments[0].url == "https://www.youtube.com/watch?v=abc123&lc=comment-1"
+
+
+@pytest.mark.asyncio
+async def test_steam_search_details_and_reviews() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path.endswith("/storesearch/"):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "type": "app",
+                            "id": 1245620,
+                            "name": "ELDEN RING",
+                            "tiny_image": "https://cdn.example/elden.jpg",
+                        }
+                    ]
+                },
+            )
+        if request.url.path.endswith("/appdetails"):
+            return httpx.Response(
+                200,
+                json={
+                    "1245620": {
+                        "success": True,
+                        "data": {
+                            "type": "game",
+                            "name": "ELDEN RING",
+                            "release_date": {"date": "Feb 25, 2022"},
+                            "header_image": "https://cdn.example/header.jpg",
+                        },
+                    }
+                },
+            )
+        if request.url.path.endswith("/GetAppReviews/v1/"):
+            payload = json.loads(request.url.params["input_json"])
+            assert payload["appid"] == 1245620
+            assert payload["languages"] == ["all"]
+            return httpx.Response(
+                200,
+                json={
+                    "response": {
+                        "reviews": [
+                            {
+                                "author": {"steamid": "76561198000000000"},
+                                "review": "Combat is challenging and the world is huge.",
+                                "timestamp_created": 1710000000,
+                                "voted_up": True,
+                                "votes_up": 21,
+                            },
+                            {
+                                "author": {"steamid": "76561198000000001"},
+                                "review": "Performance issues on my PC.",
+                                "timestamp_created": 1710000100,
+                                "votes_up": 4,
+                            },
+                        ]
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    async with make_http(handler) as http:
+        client = SteamClient(http, Settings())
+        games = await client.search_games("Elden Ring")
+        game = await client.get_game(1245620)
+        comments = await client.reviews(1245620, limit=10)
+
+    assert games[0].external_id == "1245620"
+    assert games[0].category == "game"
+    assert game.release_date == "2022"
+    assert len(comments) == 2
+    assert comments[0].source == "steam"
+    assert comments[0].url == (
+        "https://steamcommunity.com/profiles/76561198000000000/recommended/1245620/"
+    )
+    assert comments[0].likes == 21
+    assert calls.count("/IUserReviewsService/GetAppReviews/v1/") == 1
+
+
+@pytest.mark.asyncio
+async def test_steam_reviews_rate_limit_is_reported() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429)
+
+    async with make_http(handler) as http:
+        client = SteamClient(http, Settings())
+        with pytest.raises(SteamError):
+            await client.reviews(1245620)
 
 
 @pytest.mark.asyncio
@@ -189,7 +355,211 @@ async def test_tmdb_search_ranks_by_vote_count() -> None:
 
     async with make_http(handler) as http:
         client = TMDBClient(http, Settings(tmdb_read_token="test"))
-        movies = await client.search_movies("test")
+        movies = await client.search("movie", "test")
 
-    assert [movie.tmdb_id for movie in movies] == [2, 1]
+    assert [movie.external_id for movie in movies] == ["2", "1"]
 
+
+@pytest.mark.asyncio
+async def test_catalog_adapters_return_images_and_dedupe_games() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/movie/popular"):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": 1,
+                            "title": "Popular Movie",
+                            "release_date": "2024-01-01",
+                            "poster_path": "/movie.jpg",
+                        }
+                    ]
+                },
+            )
+        if request.url.path.endswith("/tv/popular"):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": 2,
+                            "name": "Popular Series",
+                            "first_air_date": "2023-01-01",
+                            "poster_path": "/series.jpg",
+                        }
+                    ]
+                },
+            )
+        if request.url.path.endswith("/appdetails"):
+            app_id = request.url.params["appids"]
+            names = {"10": "Featured Game", "11": "Second Game"}
+            images = {
+                "10": "https://cdn.example/game.jpg",
+                "11": "https://cdn.example/second.jpg",
+            }
+            return httpx.Response(
+                200,
+                json={
+                    app_id: {
+                        "success": True,
+                        "data": {
+                            "type": "game",
+                            "name": names[app_id],
+                            "release_date": {"date": "2024"},
+                            "header_image": images[app_id],
+                        },
+                    }
+                },
+            )
+        if request.url.path.endswith("/featuredcategories"):
+            return httpx.Response(
+                200,
+                json={
+                    "top_sellers": {
+                        "items": [
+                            {
+                                "id": 10,
+                                "name": "Featured Game",
+                                "header_image": "https://cdn.example/game.jpg",
+                            }
+                        ]
+                    },
+                    "specials": {
+                        "items": [
+                            {
+                                "id": 10,
+                                "name": "Duplicate Game",
+                                "header_image": "https://cdn.example/duplicate.jpg",
+                            },
+                            {
+                                "id": 11,
+                                "name": "Second Game",
+                                "large_capsule_image": "https://cdn.example/second.jpg",
+                            },
+                        ]
+                    },
+                },
+            )
+        return httpx.Response(404)
+
+    async with make_http(handler) as http:
+        tmdb = TMDBClient(http, Settings(tmdb_read_token="test"))
+        steam = SteamClient(http, Settings())
+        movies = await tmdb.popular("movie")
+        series = await tmdb.popular("series")
+        games = await steam.featured_games(limit=5)
+
+    assert movies[0].image_url == "https://image.tmdb.org/t/p/w500/movie.jpg"
+    assert series[0].category == "series"
+    assert [game.external_id for game in games] == ["10", "11"]
+    assert games[0].image_url == "https://cdn.example/game.jpg"
+
+
+@pytest.mark.asyncio
+async def test_future_tmdb_and_steam_items_are_hidden() -> None:
+    def tmdb_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "id": 1,
+                        "title": "Future Film",
+                        "release_date": "2999-01-01",
+                    },
+                    {
+                        "id": 2,
+                        "title": "Released Film",
+                        "release_date": "2020-01-01",
+                    },
+                ]
+            },
+        )
+
+    async with make_http(tmdb_handler) as http:
+        tmdb = TMDBClient(http, Settings(tmdb_read_token="test"))
+        movies = await tmdb.search("movie", "test")
+
+    assert [movie.title for movie in movies] == ["Released Film"]
+
+    def steam_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/storesearch/"):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "type": "app",
+                            "id": 99,
+                            "name": "Coming Soon Game",
+                            "tiny_image": "https://cdn.example/soon.jpg",
+                        }
+                    ]
+                },
+            )
+        if request.url.path.endswith("/appdetails"):
+            return httpx.Response(
+                200,
+                json={
+                    "99": {
+                        "success": True,
+                        "data": {
+                            "type": "game",
+                            "name": "Coming Soon Game",
+                            "release_date": {
+                                "coming_soon": True,
+                                "date": "Coming soon",
+                            },
+                        },
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    async with make_http(steam_handler) as http:
+        steam = SteamClient(http, Settings())
+        games = await steam.search_games("Coming Soon")
+
+    assert games == []
+
+
+@pytest.mark.asyncio
+async def test_cheapshark_catalog_filters_hardware_future_and_dlc() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "title": "Released Game",
+                    "steamAppID": "10",
+                    "releaseDate": 1577836800,
+                    "thumb": "https://cdn.example/released.jpg",
+                },
+                {
+                    "title": "Steam Deck",
+                    "steamAppID": "20",
+                    "releaseDate": 1577836800,
+                    "thumb": "https://cdn.example/deck.jpg",
+                },
+                {
+                    "title": "Future Game",
+                    "steamAppID": "30",
+                    "releaseDate": 4102444800,
+                    "thumb": "https://cdn.example/future.jpg",
+                },
+                {
+                    "title": "Game Soundtrack",
+                    "steamAppID": "40",
+                    "releaseDate": 1577836800,
+                    "thumb": "https://cdn.example/ost.jpg",
+                },
+            ],
+        )
+
+    async with make_http(handler) as http:
+        steam = SteamClient(http, Settings())
+        games = await steam.catalog_page(6, 30)
+
+    assert [game.external_id for game in games] == ["10"]
+    assert games[0].release_date == "2020-01-01"

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 import httpx
 
 from ..config import Settings
@@ -27,21 +29,31 @@ class TraktClient:
             "trakt-api-key": self.settings.trakt_client_id,
         }
 
-    async def comments_for_tmdb(self, tmdb_id: int, limit: int = 30) -> list[Comment]:
+    async def comments_for_tmdb(
+        self,
+        tmdb_id: int,
+        category: Literal["movie", "series"] = "movie",
+        limit: int = 30,
+    ) -> list[Comment]:
         headers = self._headers()
+        trakt_type = "show" if category == "series" else "movie"
         search = await self.http.get(
             f"{self.BASE_URL}/search/tmdb/{tmdb_id}",
-            params={"type": "movie"},
+            params={"type": trakt_type},
             headers=headers,
         )
         search.raise_for_status()
         matches = search.json()
         if not matches:
             return []
-        trakt_id = matches[0]["movie"]["ids"]["trakt"]
+        match = matches[0].get(trakt_type)
+        if not match:
+            return []
+        trakt_id = match["ids"]["trakt"]
 
+        endpoint = "shows" if category == "series" else "movies"
         response = await self.http.get(
-            f"{self.BASE_URL}/movies/{trakt_id}/comments",
+            f"{self.BASE_URL}/{endpoint}/{trakt_id}/comments",
             params={"limit": min(limit, 100), "sort": "likes"},
             headers=headers,
         )

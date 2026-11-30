@@ -18,11 +18,13 @@ docker compose stop
 
 ## Deneme senaryosu
 
-1. `Interstellar` + `2014` ara.
-2. Sonuçlardan **Interstellar**’ı seç.
-3. “Analiz et” → ilk analiz ~6-10 sn.
-4. Temaları ve TMDB/Trakt/YouTube kaynaklarını kontrol et.
+1. Ana sayfadaki **Film / Dizi / Oyun** switch’ini dene; tek büyük poster grid’inin değiştiğini gör.
+2. Katalogdan bir postere tıkla; seçilen içerik ve otomatik analiz yüklemesi görünmeli.
+3. Tür **Film** seçiliyken `Interstellar` + `2014` ara; posterli sonuçlardan birine tıkla.
+4. İlk analiz ~6-18 sn sürer; temaları ve TMDB/Trakt/YouTube kaynaklarını kontrol et.
 5. Aynı filmi tekrar analiz et → “Önbellekten getirildi” görünmeli.
+6. Türü **Dizi** yap; `Breaking Bad` ara; TMDB TV posterli sonucuna tıkla. Kaynaklarda TMDB + Trakt + YouTube görünmeli.
+7. Türü **Oyun** yap; `ELDEN RING` ara; Steam AppID’si 1245620 olan posterli sonuca tıkla. Kaynaklarda Steam + YouTube görünmeli; karar etiketi **Oyna** olmalı.
 
 Hazır cache:
 
@@ -31,14 +33,17 @@ Hazır cache:
 
 ## Beklenen davranış
 
-- Film bulunamazsa anlaşılır hata.
+- Film/dizi/oyun bulunamazsa kategoriye uygun anlaşılır hata.
 - Yeterli yorum yoksa “yeterli yorum bulunamadı” mesajı.
 - Gemini/API hatasında kullanıcıya 502/504 mesajı; API anahtarı ekranda görünmez.
-- Aynı film + dil için 24 saat cache.
+- Aynı kategori + medya + dil için 24 saat cache.
 - Duygu metresi: olumlu/kararsız/olumsuz yüzdeleri ve etiketleme kapsamı.
-- İzle / Kararsız / İzleme kararı; gerekçesi.
+- Film/dizi için İzle / Kararsız / İzleme; oyun için Oyna / Kararsız / Oynama kararı ve gerekçesi.
 - Spoiler’sız özet varsayılan; spoiler’lı detay toggle arkasında.
-- Kaynak kartlarında 👍/👎; aynı ziyaretçi oyunu değiştirebilir.
+- Açıklamanın altında tek “Faydalı / Faydalı değil” oyu; aynı ziyaretçi oyunu değiştirebilir.
+- “Bunu sevdiysen bunlara da şans ver” altında 4-5 poster; karta tıklayınca yeni analiz başlar.
+- Analiz sırasında dönen yükleme animasyonu görünür.
+- Katalog aşağı kaydırıldıkça sunucudan 30’ar kart yüklenir; “+ 30 … daha” butonu da çalışır.
 - Günlük analiz limiti ve IP rate limit aktif.
 
 ## Sorun giderme
@@ -51,6 +56,7 @@ curl -i http://localhost:8000/health
 ```
 
 - Docker Desktop kapalıysa stack kalkmaz.
+- Eski yerel `dev.db` yeni `source/external_id` kolonlarını içermiyorsa backend açılmaz. Yerel dosyayı silip `scripts/init_db.py` komutunu yeniden çalıştırın. Üretim PostgreSQL şeması otomatik migrate edilir.
 - Backend’i `.env` değişikliğinden sonra yeniden oluştur:
   ```bash
   docker compose up -d --force-recreate backend

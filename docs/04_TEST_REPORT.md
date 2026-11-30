@@ -2,18 +2,21 @@
 
 ## Test Stratejisi
 
-- **Birim testleri:** Metin temizleme, yorum dedupe, Pydantic analiz şeması, kaynak URL doğrulama, cache anahtarı/TTL.
-- **Adapter testleri:** TMDB, Trakt ve YouTube yanıtları `httpx.MockTransport` ile taklit edildi; gerçek ağ çağrısı yapılmadı.
-- **API entegrasyon testi:** FastAPI uygulaması SQLite in-memory DB ve mock’lu dış API’lerle uçtan uca çalıştırıldı; ilk istek analiz üretti, ikinci istek cache’ten döndü ve dış çağrı sayısı artmadı.
-- **Lint:** Ruff (`E`, `F`, `I`).
-- **Gerçek API smoke:** Anahtarlar geldiğinde `scripts/spike_movie.py` ile tek film üzerinde manuel doğrulama yapılacak; CI’da ücretli dış API çağrısı yok.
+- **Birim testleri:** Metin temizleme, yorum dedupe, Pydantic analiz şeması, kategoriye duyarlı karar gerekçesi, Steam platform doğrulaması, cache anahtarı/TTL.
+- **Adapter testleri:** TMDB film ve dizi arama/review/popular; Trakt film ve show yorumları; kategoriye duyarlı YouTube sorgusu; Steam arama, featured katalog, detay ve `GetAppReviews` yorumları; Gemini grounded web araştırması. Tümü `httpx.MockTransport` ile taklit edildi; testlerde gerçek ağ çağrısı yapılmaz.
+- **Veritabanı testleri:** SQLite in-memory üzerinde film/dizi/oyun kimliklerinin ayrışması, cache round-trip ve TTL. Ayrıca eski PostgreSQL şemasından yeni şemaya idempotent migration ayrı bir veritabanında çalıştırıldı.
+- **API entegrasyon testleri:** FastAPI uygulaması SQLite ve mock’lu dış API’lerle çalıştırıldı. Film akışı; ayrıca katalog, dizi + oyun arama, analiz, oyun kaynakları ve cache hit doğrulandı.
+- **Lint/typecheck:** Ruff (`E`, `F`, `I`); frontend `tsc --noEmit`.
+- **Frontend E2E:** Playwright/Chromium; sayfalı katalog, kategori switch, tek analiz oyu ve kaynak gizleme akışı mock API ile doğrulanır.
+- **Gerçek API smoke:** TMDB TV, Trakt show, Steam Store/Web API, YouTube ve Gemini gerçek anahtarlarla çalıştırıldı. CI’da ücretli dış API çağrısı yapılmaz.
+- **UI smoke:** Playwright/Chromium ile kategori switch kataloğu, 30→60 sayfalama, posterli arama, karttan otomatik analiz, tek analiz oyu, kaynak metni olmaması ve kategoriye özel karar etiketleri doğrulandı. E2E testleri API’yi route mock ile çalıştırır; gerçek dış API çağrısı yapmaz.
 
 ## Çalıştırma Komutları
 
 ```bash
 ./.venv/Scripts/python.exe -m pytest tests/backend -q
 ./.venv/Scripts/python.exe -m ruff check src/backend tests scripts
-cd src/frontend && npm run build
+cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 ```
 
 Gerçek API smoke (anahtarlar `.env` içinde doluysa):
@@ -24,72 +27,94 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 ## Test Sonuçları
 
-Son çalıştırma (2026-11-29):
+Son çalıştırma (2026-11-30):
 
-- `pytest tests/backend -q` → **22 passed**
+- `pytest tests/backend -q` → **39 passed**, 1 Starlette deprecation warning
 - `ruff check src/backend tests scripts` → **All checks passed**
-- `py_compile` (backend + spike) → başarılı
-- Frontend `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik olarak üretildi)
-- UI smoke (headless Chromium): ana sayfa, gerçek arama, sonuç ekranı ve hata durumu görsel olarak doğrulandı
-- Gerçek TMDB/Trakt smoke → **başarılı**: “Dune: Part Two” için TMDB 18 review, Trakt 26 yorum; UI’da gerçek film araması görüldü
-- Gerçek analiz hata yolu → TMDB + Trakt toplandı; Gemini anahtarı olmadığı için UI’da “GEMINI_API_KEY doldurulmalı” hatası doğru gösterildi
-- Gerçek prompt ölçümü → 42 temiz yorum, **25.200 karakter / ~6.300 token**; Gemini çağrısı için makul boyut
-- Gerçek Gemini analizi → **başarılı**: Türkçe, **4.4 saniye**, 8.275 token, 10 kaynak; sentiment positive, 3 övülen + 2 eleştirilen tema
-- 3 kaynaklı gerçek analiz (Oppenheimer) → **73 yorum** (20 TMDB + 26 Trakt + 30 YouTube), **6.8 saniye**, 11.304 token, 3 platform
-- YouTube toplam yorum limiti → 30 ile sınırlandı; adapter testi geçti
-- UI gerçek sonuç ekranı → Türkçe özet, temalar ve kaynak linkleriyle görüldü
-- UI 3 kaynak doğrulaması → Oppenheimer sonucunda **TMDB + Trakt + YouTube** kaynakları görüldü; süre 6.5 sn
-- V3 UI (Dune) → **9 kaynak**, 71/71 etiket, %61/%23/%17, karar **İzle**, 14.6 sn; sınırlamalar ve aktif oy görüldü
-- UI boş arama hatası → “Film bulunamadı” mesajı doğru gösterildi
-- İngilizce analiz → spike’ta İngilizce özet/temalar üretildi; Türkçe UI ayrıca doğrulandı
-- Cache hit → aynı film ikinci istekte **“Önbellekten getirildi”** olarak döndü
-- V2 gerçek analiz (Oppenheimer) → **73/73 yorum etiketlendi**, %82 olumlu / %7 kararsız / %8 olumsuz, karar **İzle**, 14.4 sn, 15.841 token
-- V2 UI (Dune) → 63/63 etiket, %54/%22/%24, karar **Kararsız**, 12.4 sn; spoiler toggle ve kime göre bölümleri görüldü
-- Kaynak oylama → aynı ziyaretçi 👍 1 → 👎 1 olarak güncelledi; sayaçlar doğru
-- Neon production branch → tablolar oluşturuldu; `/health` **200**, gerçek analiz **13.4 sn**, DB’de 1 analiz + 3 kaynak + 1 usage kaydı
-- Maliyet (Gemini 3.5 Flash-Lite, ücretli tier) → **~$0.005-0.017/film**; ücretsiz tier’da **$0**
-- YouTube kaynağı → 30 yorum/analiz ile sınırlandı; 3 kaynaklı UI doğrulandı
-- Docker Compose config → geçerli
-- `docker compose up --build -d` → **Postgres + backend + frontend çalıştı**
-- Container `/health` → **200** (`db: ok`), frontend `http://localhost:3000` → **200**
-- Frontend container görsel smoke → ana sayfa headless Chromium ile doğrulandı
-- GitHub Actions → workflow hazır; push sonrası ilk yeşil koşu beklenecek
-- Zorunlu dosya ve doküman başlıkları kontrolü → **OK**
-- Gerçek TMDB/Trakt/YouTube/Gemini çağrısı → **doğrulandı**: 73 yorum, 3 platform, v2 analiz, oylama ve cache
+- `npx tsc --noEmit` → **başarılı**
+- `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
+- `npm run test:e2e` → **2 passed** (Playwright/Chromium; katalog 30→60, tek analiz oyu, kaynak metni yok, kategori switch)
+- PostgreSQL migration testi → eski `media_items` şemasındaki film kaydı korundu; `source`, `external_id`, nullable `tmdb_id` ve `(category, source, external_id)` unique index oluştu; aynı sayısal ID ile dizi kaydı eklendi
+- Gerçek kaynak smoke → TMDB TV “Breaking Bad” 8 review, Trakt show 30 yorum, Steam “ELDEN RING” 30 yorum; Steam detay yılı 2022
+- Gemini Google Search grounding → mevcut API anahtarında **429 kota**; özellik varsayılan kapalı ve analiz akışını bloklamıyor
+- Gerçek Gemini taste/detail smoke (Dune: Part Two) → 4 zevk eşleşmesi, yorum kaynaklı + genel bilgi detayları; **21.4 sn**, 17.131 token; kaynak uydurma elendi
+- Benzer medya resolver → film önerileri TMDB araması + recommendations ile, oyun önerileri Steam araması + AppDetails ile gerçek `external_id`/poster kayıtlarına çözüldü; 5 film ve 3 oyun testi geçti
+- Yayın filtresi → TMDB 2999 tarihli film ve Steam `coming_soon` oyunu katalog/arama sonucundan çıkarıldı
+- Gerçek dizi analizi (Breaking Bad) → **58/58 yorum etiketlendi**, 9 kaynak (3 TMDB + 3 Trakt + 3 YouTube), **11.8 sn**, olumlu karar
+- Gerçek oyun analizi (ELDEN RING) → **50/50 yorum etiketlendi**, 7 kaynak (4 Steam + 3 YouTube), **14.4 sn**, “Oyna” kararı; Steam + YouTube kaynakları UI’da görüldü
+- UI kategori araması → “Dizi” ve “Oyun” seçimleri doğru endpoint’e gitti; Steam sonuçları listelendi
+- Gerçek katalog → 58 film + 57 dizi + 42 Steam oyunu; 157 kart, posterler yüklendi; kategori switch’i tek grid’i değiştirdi
+- Katalog kartına tıklama → Iron Man analizi otomatik başladı; sonuç ekranına kaydırıldı, **17.9 sn**, kaynaklar TMDB + Trakt + YouTube
+- Görselli arama → “Dune” için 10 posterli sonuç; tüm görseller yüklendi
+- Steam katalog filtresi → Fallout 1st (DLC), Steam Machine/Deck (donanım) ve geçersiz ürünler elendi; Cyberpunk 2077 / RDR2 / Baldur’s Gate 3 gibi gerçek oyunlar kaldı
+- UI karar metni → “Topluluğun büyük kısmı bu filmi izlemeye/oyunu oynamaya değer buluyor” cümlesi; doğrudan “İzle/Oyna” etiketi yok
+- UI tek geri bildirim → açıklamanın altında tek “Faydalı / Faydalı değil” oyu; kaynak URL’leri görünmüyor
+- UI sonsuz katalog → ilk 30 kart, aşağı kaydırınca sunucudan 30 yeni kart geldi; “+ 30 … daha” ve otomatik yükleme çalıştı
+- UI AI yükleme → analiz sırasında dönen orbit animasyonu ve durum metni göründü
+- Gerçek RDR2 → “Bunu sevdiysen bunlara da şans ver” altında 4 poster (Witcher 3, GTA V, God of War, Ghost of Tsushima); karta tıklayınca Witcher 3 analizi ve loader çalıştı
+- Oyun popülerlik sırası → ilk sayfa Apex Legends, Cyberpunk 2077, Red Dead Redemption 2, NARAKA, Baldur’s Gate 3…; Crosshair X ve Steam Deck/Machine elendi
+- Oyun kapak oranı → 30/30 header görseli 460×215 kutuda yüklendi; boş yıl etiketi gösterilmiyor
+- UI hata durumu → backend 502 döndüğünde kullanıcıya anlaşılır hata gösterildi; API anahtarı ekranda görünmedi
+- Eski SQLite dev dosyası → yeni kolonlar yoksa `init_db.py` açık hata veriyor; üretim PostgreSQL otomatik migrate ediliyor
 
 Kapsanan davranışlar:
 
 1. `/health` 200 ve beklenen gövde.
-2. TMDB arama + review temizleme.
-3. Trakt TMDB eşleşmesi + yorum alanları.
-4. YouTube video arama + yorum alanları.
-5. Yorum dedupe (kısa/URL’siz/tekrar).
-6. Analiz promptunda film ve kaynak URL’leri.
-7. Geçersiz kaynak URL’lerinin elenmesi.
-8. Gemini JSON parse ve kullanım metadata’sı.
-9. Geçersiz JSON’da `AnalysisError`.
-10. SQLite cache round-trip ve TTL.
-11. Mock’lu uçtan uca `POST /api/analyses` + cache hit.
-12. `/health` DB başarılı/başarısız senaryoları.
-13. Rate limit saatlik/günlük pencere testleri.
-14. Admin usage endpoint yetkili/yetkisiz erişim.
-15. Gemini 503 durumunda yedek modele geçiş.
-16. YouTube toplam yorum sayısının 30 ile sınırlanması.
-17. Kaynak oylarının eklenmesi/güncellenmesi ve sayaçlar.
-18. İzleme kararı eşikleri: watch / skip / maybe.
-19. Neon/Render `postgresql://` URL’sinin asyncpg URL’ye normalize edilmesi.
-20. SQLite URL’sinin değişmeden kalması.
-21. TMDB arama sonuçlarının vote_count’a göre sıralanması.
+2. TMDB film arama + review temizleme.
+3. TMDB dizi arama + TV review.
+4. Trakt film eşleşmesi + yorum alanları.
+5. Trakt show eşleşmesi + show yorumları.
+6. Steam arama, detay ve `GetAppReviews` yorumları.
+7. Steam 429’unun kaynak hatası olarak raporlanması.
+8. YouTube video arama + yorum alanları.
+9. YouTube sorgusunun kategori etiketi içermesi.
+10. Yorum dedupe (kısa/URL’siz/tekrar).
+11. Kategoriye duyarlı analiz promptu (film/dizi/oyun).
+12. Geçersiz kaynak URL’lerinin elenmesi.
+13. Steam kaynak URL’sinin kabul edilmesi.
+14. Gemini JSON parse ve kullanım metadata’sı.
+15. Geçersiz JSON’da `AnalysisError`.
+16. SQLite cache round-trip ve TTL.
+17. Film/dizi/oyun kimliklerinin aynı sayısal ID ile çakışmaması.
+18. Mock’lu uçtan uca film `POST /api/analyses` + cache hit.
+19. Mock’lu uçtan uca dizi + oyun analizi ve oyun Steam kaynağı.
+20. `/health` DB başarılı/başarısız senaryoları.
+21. Rate limit saatlik/günlük pencere testleri.
+22. Admin usage endpoint yetkili/yetkisiz erişim.
+23. Gemini 503 durumunda yedek modele geçiş.
+24. YouTube toplam yorum sayısının 30 ile sınırlanması.
+25. Analiz oyunun eklenmesi/güncellenmesi ve sayaçlar; kaynak oyu UI’dan kaldırıldı.
+26. Karar eşikleri: watch / skip / maybe.
+27. Oyun karar gerekçesinde “oyuncu” dilinin kullanılması.
+28. Neon/Render `postgresql://` URL’sinin asyncpg URL’ye normalize edilmesi.
+29. TMDB arama sonuçlarının vote_count’a göre sıralanması.
+30. Katalog adapter’ları: TMDB popular film/dizi görselleri, SteamSpy popüler oyunlar ve CheapShark yedek sayfaları.
+31. `/api/catalog` entegrasyonu: kategori, offset/limit, görsel URL’leri, next_offset ve has_more.
+32. Katalog kartından analiz başlatma ve sonuç ekranına kaydırma (UI smoke).
+33. Grounded web yanıtından yalnızca citation’da bulunan URL’lerin kabul edilmesi.
+34. Web araştırması 429 kotasında `WebResearchError` ve analiz devamlılığı.
+35. Web kaynak platformunun Pydantic analiz şemasında kabul edilmesi.
+36. Taste guidance ve rewatch detail şeması; kaynağı olmayan “comments” detayının elenmesi.
+37. Benzer medya çözümleme: film/dizi TMDB araması + recommendations, oyun Steam araması + AppDetails; poster ve external_id.
+38. Benzer medya kartlarının tıklanabilir analiz akışına bağlanması (UI smoke).
+39. Gelecek tarihli TMDB ve `coming_soon` Steam içeriklerinin filtrelenmesi.
+40. Sayfalı katalog: offset/limit, next_offset ve has_more davranışı.
+41. CheapShark katalog filtresi: gelecek tarih, Steam Deck/Machine ve soundtrack kayıtlarının elenmesi.
 
 ## Bilinen Kısıtlar
 
-- Reddit resmi/public erişimi 403, archive API’leri rate-limitli; bu yüzden Reddit kaynağı yok, ayrıntı `docs/09_REDDIT.md`.
-- Yüzdeler model etiketlemesine dayanır; `coverage` gösterilir ve tüm izleyicileri temsil ettiği iddia edilmez.
-- YouTube Data API günlük kotası 10.000 unit; 1 film ~500-600 unit, demo için yeterli. Ağır kullanımda cache ve günlük limit devreye girer.
-- Gemini model erişimi dalgalı: 2.5 yeni kullanıcıya kapalı, 3.6/3.8 zaman zaman 503; 3.5 Flash-Lite minimal thinking ile hızlı ve stabil çalıştı.
-- Trakt/TMDB/YouTube yorum hacmi filme göre değişir; bazı filmlerde 20 yorum bulunamayabilir.
-- Kaynak platformlar tüm izleyicileri temsil etmez; sonuçlar “kamusal yorumlara dayalı özet” olarak sunulur.
-- Gemini çıktısı doğal dil olduğu için şema doğrulaması ve kaynak kesişimi zorunludur; yine de anlam hatası riski vardır.
-- GitHub Actions henüz push edilmediği için uzak CI koşusu yok; workflow yerelde lint/test/build adımlarıyla uyumlu.
-- Windows’ta Next.js native SWC binary’si yüklenemedi; build WASM fallback ile başarılı oldu. CI (Linux) native binary kullanacak.
-- Rate limit ve günlük analiz limiti API’ye bağlandı; gerçek maliyet **~$0.005-0.017/film** (ücretli tier), ücretsiz tier’da **$0**.
+- Steam anonim review endpoint’i anahtarsız daha düşük rate limit uygular; 429 durumunda analiz kaynak hatası gösterir.
+- Steam arama sonuçları AppDetails ile doğrulanır. Oyun kataloğunun ilk 6 sayfası SteamSpy popüler listelerinden, sonrası CheapShark Steam fırsatlarından gelir. Başlık filtresi, Steam AppID ve çıkış tarihi kullanılır. Popüler listelerde yıl boş kalabilir; CheapShark resmi Steam API’si değildir ve yalnızca indirimdeki oyunları kapsar.
+- Oyun analizi Steam + YouTube ile sınırlıdır; konsol mağazaları (PlayStation/Xbox/Nintendo) ve Epic Store kapsam dışıdır.
+- Dizi analizi TMDB TV + Trakt show + YouTube ile sınırlıdır; sezon bölümü bazlı ayrım yapılmaz.
+- Eski yerel SQLite dosyası yeni şemaya otomatik taşınmaz; dosyanın silinip `scripts/init_db.py` ile yeniden oluşturulması gerekir. Üretim PostgreSQL migration’ı otomatiktir.
+- Yüzdeler model etiketlemesine dayanır; `coverage` gösterilir ve tüm izleyicileri/oyuncuları temsil ettiği iddia edilmez.
+- Gemini doğal dil çıktısı için şema ve kaynak kesişimi doğrulanır; anlam/uygunluk hatası riski devam eder. Prompt neutral wording istese de model çıktısı otomatik olarak sansürlenmez.
+- Gemini Google Search grounding mevcut anahtarda 429 döndürdü; web araştırması varsayılan kapalı. Uygun kota/billing açıldığında `GEMINI_WEB_SEARCH_ENABLED=true` ile devreye girer. Web görüşleri model özeti olduğu için ham kullanıcı yorumu değildir.
+- Taste eşleşmeleri ve `basis="general"` rewatch detayları modelin genel bilgisine dayanır; yorum kaynağı değildir ve UI’da ayrıca etiketlenir. Model yanlış benzerlik/detay üretebilir.
+- Çıkış tarihi bilinmeyen veya gelecekte olan içerikler gösterilmez; bu özellikle yeni duyurulmuş yapımları katalogdan çıkarır.
+- YouTube Data API günlük kotası 10.000 unit; 1 analiz ~500-600 unit. Ağır kullanımda cache ve günlük limit devreye girer.
+- Gemini model erişimi dalgalı; 3.5 Flash-Lite minimal thinking kullanılıyor.
+- Trakt/TMDB/Steam/YouTube yorum hacmi içeriğe göre değişir; bazı niş içeriklerde 20 yorum bulunamayabilir.
+- Windows’ta Next.js native SWC binary’si yüklenemiyor; build WASM fallback ile başarılı. CI (Linux) native binary kullanacak.
+- Canlı deploy ve gerçek ekip bilgileri bu çalışma kapsamında güncellenmedi; `SUBMISSION.json` placeholder alanları kullanıcı onayı/deploy sonrası doldurulacak.

@@ -8,34 +8,55 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..analysis import Analysis as AnalysisResult
 from ..db import Analysis, AnalysisSource, MediaItem, UsageEvent
-from ..models import Movie
+from ..models import Category, Media, release_year
 
 
-async def get_or_create_media_item(session: AsyncSession, movie: Movie) -> MediaItem:
-    result = await session.scalars(select(MediaItem).where(MediaItem.tmdb_id == movie.tmdb_id))
-    item = result.first()
+def _source_for(category: Category) -> str:
+    return "steam" if category == "game" else "tmdb"
+
+
+async def get_media_item(
+    session: AsyncSession, category: Category, external_id: str
+) -> MediaItem | None:
+    result = await session.scalars(
+        select(MediaItem).where(
+            MediaItem.category == category,
+            MediaItem.source == _source_for(category),
+            MediaItem.external_id == external_id,
+        )
+    )
+    return result.first()
+
+
+async def get_or_create_media_item(session: AsyncSession, media: Media) -> MediaItem:
+    item = await get_media_item(session, media.category, media.external_id)
+    tmdb_id = (
+        int(media.external_id)
+        if media.source == "tmdb" and media.category == "movie"
+        else None
+    )
     if item is None:
         item = MediaItem(
-            tmdb_id=movie.tmdb_id,
-            title=movie.title,
-            original_title=movie.original_title,
-            release_year=int(movie.release_date[:4]) if movie.release_date else None,
+            tmdb_id=tmdb_id,
+            source=media.source,
+            external_id=media.external_id,
+            category=media.category,
+            title=media.title,
+            original_title=media.original_title,
+            release_year=release_year(media.release_date),
         )
         session.add(item)
         await session.flush()
     else:
-        item.title = movie.title or item.title
-        item.original_title = movie.original_title or item.original_title
-        if movie.release_date:
-            item.release_year = int(movie.release_date[:4])
+        item.tmdb_id = tmdb_id
+        item.source = media.source
+        item.external_id = media.external_id
+        item.category = media.category
+        item.title = media.title or item.title
+        item.original_title = media.original_title or item.original_title
+        if media.release_date:
+            item.release_year = release_year(media.release_date)
     return item
-
-
-async def get_media_item_by_tmdb_id(
-    session: AsyncSession, tmdb_id: int
-) -> MediaItem | None:
-    result = await session.scalars(select(MediaItem).where(MediaItem.tmdb_id == tmdb_id))
-    return result.first()
 
 
 async def get_cached_analysis(

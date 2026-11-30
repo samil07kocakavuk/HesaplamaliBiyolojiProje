@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MediaPulse — Film izleyici yorumlarını anla",
+  title: "MediaPulse — Film, dizi ve oyun yorumlarını anla",
   description:
-    "Gerçek izleyici yorumlarından, kaynaklarıyla birlikte film analizi.",
+    "Gerçek izleyici ve oyuncu yorumlarından, kaynaklarıyla birlikte film, dizi ve oyun analizi.",
 };
 
 export default function RootLayout({

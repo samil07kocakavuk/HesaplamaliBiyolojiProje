@@ -1,19 +1,26 @@
 # MediaPulse
 
-Filmler hakkındaki gerçek izleyici yorumlarını Trakt, TMDB ve YouTube’dan toplayıp kaynaklarıyla birlikte özetleyen web uygulaması.
+Film, dizi ve oyunlar hakkındaki gerçek izleyici/oyuncu yorumlarını TMDB, Trakt, Steam ve YouTube’dan toplayıp kaynaklarıyla birlikte özetleyen web uygulaması.
 
 ## Proje Özeti
 
-MediaPulse, bir film hakkında karar vermek isteyen kullanıcıya yalnızca puan değil, **insanların neyi neden sevdiğini veya eleştirdiğini** gösterir. Yorumlar resmi API’lerden alınır; Gemini yalnızca temizlenmiş yorumları özetler. Modelin uydurduğu kaynak URL’leri kabul edilmez.
+MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca puan değil, **insanların neyi neden sevdiğini veya eleştirdiğini** gösterir. Yorumlar resmi veya genel erişime açık API’lerden alınır; Gemini yalnızca temizlenmiş yorumları özetler. Modelin uydurduğu kaynak URL’leri kabul edilmez.
 
-- Film arama (TMDB)
-- Trakt yorumları, TMDB review’ları, YouTube yorumları
+- Kategori switch’li büyük katalog: yayınlanmış film/dizi/oyunlar, posterli grid; her kaydırmada sunucudan 30 yeni kart
+- Film ve dizi arama (TMDB), oyun arama (Steam Store API) — görselli sonuç ızgarası
+- Katalog veya arama kartına tıkla → yorum analizini otomatik başlat
+- Film/dizi için TMDB review’ları, Trakt yorumları ve YouTube yorumları
+- Oyun için Steam kullanıcı incelemeleri ve YouTube yorumları
+- **Opsiyonel Gemini web araştırması:** Google Search grounding ile ek kaynak/görüş havuzu (varsayılan kapalı; Google Search kotası gerekir)
 - **Duygu metresi:** olumlu/kararsız/olumsuz yüzdeleri (model etiketlemesi)
-- **İzle / Kararsız / İzleme** kararı ve gerekçesi
+- **İzle / Kararsız / İzleme** veya oyunlar için **Oyna / Kararsız / Oynama** kararı ve gerekçesi
 - **Spoiler’sız özet** + isteğe bağlı **spoiler’lı detay**
-- Kime göre izlenir / izlenmez
-- Olumlu/olumsuz temalar, izleyici özeti, kaynak linkleri
-- Kaynak başına anonim 👍/👎 geri bildirimi
+- Kime göre izlenir/oynanır, kime göre izlenmez/oynanmaz
+- **Zevk eşleşmesi:** “Bunu sevdiysen bunlara da şans ver” başlığı altında 4-5 tıklanabilir poster; karta tıklayınca o içerik analiz edilir
+- **İzledikten sonra detaylar:** foreshadowing, küçük göndermeler ve fark edilmemiş detaylar; yorum kaynaklı veya AI genel bilgisi etiketiyle
+- Olumlu/olumsuz temalar ve topluluk özeti
+- Analiz başına tek “Faydalı / Faydalı değil” geri bildirimi
+- Belirgin, büyük arama kutusu; AI çalışırken animasyonlu yükleme durumu
 - Türkçe/İngilizce analiz
 - 24 saatlik PostgreSQL cache
 - `/health`, rate limit ve günlük bütçe kontrolü
@@ -26,7 +33,7 @@ Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [Demo pl
 - Backend: Python 3.13, FastAPI, SQLAlchemy
 - Veritabanı: PostgreSQL
 - LLM: Google Gemini (Flash)
-- Veri kaynakları: TMDB, Trakt, YouTube Data API
+- Veri kaynakları: TMDB, Trakt, Steam Store/Web API, YouTube Data API
 - Altyapı: Docker, Docker Compose, GitHub Actions
 
 ## Kurulum
@@ -45,6 +52,9 @@ cp .env.example .env
 | `TRAKT_CLIENT_ID` | developer.trakt.tv → Create App |
 | `YOUTUBE_API_KEY` | Google Cloud → YouTube Data API v3 |
 | `GEMINI_API_KEY` | aistudio.google.com/apikey |
+| `GEMINI_WEB_SEARCH_ENABLED` | Google Search grounding kotası varsa `true` |
+
+Steam arama, detay ve yorum uç noktaları için ayrı anahtar gerekmez; Steam anonim isteklerde daha düşük rate limit uygular.
 
 ### Yerel backend
 
@@ -62,6 +72,8 @@ python -m venv .venv
 ```
 
 `http://localhost:8000/health` ve `http://localhost:8000/docs` açılmalı.
+
+> Eski bir `dev.db` dosyası yeni medya kimliği kolonlarını içermiyorsa `init_db.py` açık bir hata verir. Yerel SQLite dosyasını silip `init_db.py` komutunu yeniden çalıştırın; üretim PostgreSQL şeması otomatik güncellenir.
 
 ### Yerel frontend
 
@@ -86,7 +98,7 @@ Frontend `http://localhost:3000`, backend `http://localhost:8000`.
 ```bash
 ./.venv/Scripts/python.exe -m pytest tests/backend -q
 ./.venv/Scripts/python.exe -m ruff check src/backend tests scripts
-cd src/frontend && npm run build
+cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 ```
 
 ## API
@@ -94,17 +106,35 @@ cd src/frontend && npm run build
 | Method | Endpoint | Amaç |
 |---|---|---|
 | GET | `/health` | Servis durumu |
-| GET | `/api/movies/search?q=&year=` | Film arama |
-| POST | `/api/analyses` | Film analizi |
+| GET | `/api/catalog?category=movie\|series\|game&offset=0&limit=30` | Sayfalı katalog |
+| GET | `/api/search?category=movie\|series\|game&q=&year=` | Görselli kategoriye göre arama |
+| POST | `/api/analyses` | Seçilen film/dizi/oyun analizi |
 | GET | `/api/analyses/{id}` | Analiz sonucu |
 | GET | `/api/analyses?limit=20` | Son analizler |
-| POST | `/api/feedback` | Kaynağa anonim oy |
-| GET | `/api/feedback/{analysis_id}` | Kaynak oy sayıları |
+| POST | `/api/analysis-feedback` | Analize tek anonim oy |
+| GET | `/api/analysis-feedback/{analysis_id}` | Analiz oy sayıları |
+
+Analiz isteği:
+
+```json
+{
+  "category": "game",
+  "external_id": "1245620",
+  "language": "tr"
+}
+```
+
+`external_id` film/dizi için TMDB kimliği, oyun için Steam AppID’dir. Arama ve katalog yanıtları `category`, `source`, `external_id`, `title`, `release_date` ve `image_url` alanlarını döner. Steam arama sonuçları AppDetails ile doğrulanır; oyun kataloğu önce SteamSpy popüler listelerinden (2 hafta / tüm zamanlar; ccu/positive sırası), sonra CheapShark Steam fırsat sayfalarından alınır; oyun kapakları 460×215 Steam header görseliyle gösterilir; donanım/DLC başlıkları ve gelecek çıkışlı oyunlar elenir.
 
 ## Veri ve Sınırlamalar
 
-- Yorumlar yalnızca erişilebilen kamusal kaynaklardan gelir.
-- Trakt/TMDB/YouTube kitleleri tüm izleyicileri temsil etmez.
+- Yorumlar yalnızca erişilebilen kamusal kaynaklardan gelir; kaynak URL’leri analiz ekranında gösterilmez.
+- Film/dizi için TMDB + Trakt + YouTube; oyun için Steam + YouTube kullanılır.
+- Steam anonim yorum API’si rate limit uygulayabilir; uygulama 429’u kaynak hatası olarak raporlar.
+- Steam arama öğeleri AppDetails ile doğrulanır; Popüler oyun sayfaları SteamSpy sıralamasıyla, sonrası CheapShark fırsatlarıyla gelir; başlık filtresi, Steam AppID ve çıkış tarihi kullanılır. Steam Machine/Deck, soundtrack, sezon pası ve benzeri oyun-dışı kayıtlar elenir.
+- Katalog tüm arşiv değil, TMDB popüler film/dizileri, SteamSpy popüler oyunları ve CheapShark Steam fırsatlarından oluşan bir seçkidir. Çıkış tarihi gelecekte olan veya Steam’de “coming soon” olan içerikler katalog, arama ve benzer önerilerden çıkarılır; tüm yayınlanmış içerikler arama kutusuyla bulunabilir.
+- Google Search grounding bu projede mevcut anahtarda **429 kota** döndüğü için varsayılan olarak kapalıdır; `GEMINI_WEB_SEARCH_ENABLED=true` ve uygun kota ile ek web kaynakları toplanır.
+- Steam/TMDB/Trakt/YouTube kitleleri tüm izleyicileri veya oyuncuları temsil etmez.
 - Kaynakların silinmesi/yenilenmesi durumunda özet eskiyebilir; cache 24 saatle sınırlıdır.
 - X/Twitter, Reddit veya IMDb scraping yapılmaz.
 - Trakt verisi kullanılırken attribution gösterilir: “MediaPulse uses Trakt but is not endorsed or certified by Trakt.”

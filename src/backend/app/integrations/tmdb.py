@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from typing import Any
+import asyncio
+from typing import Any, Literal
 
 import httpx
 
 from ..config import Settings
-from ..models import Comment, Movie
+from ..models import Comment, Media, is_released
 from ..text import clean_text
+
+CatalogueCategory = Literal["movie", "series"]
 
 
 class TMDBError(RuntimeError):
@@ -15,6 +18,7 @@ class TMDBError(RuntimeError):
 
 class TMDBClient:
     BASE_URL = "https://api.themoviedb.org/3"
+    IMAGE_BASE = "https://image.tmdb.org/t/p/w500"
 
     def __init__(self, http: httpx.AsyncClient, settings: Settings) -> None:
         self.http = http
@@ -35,19 +39,33 @@ class TMDBClient:
             return {"api_key": self.settings.tmdb_api_key}
         raise TMDBError("TMDB_READ_TOKEN veya TMDB_API_KEY doldurulmalı.")
 
-    @staticmethod
-    def _movie_from_payload(payload: dict[str, Any]) -> Movie:
-        return Movie(
-            tmdb_id=int(payload["id"]),
-            title=payload.get("title", ""),
-            release_date=payload.get("release_date", ""),
-            original_title=payload.get("original_title", ""),
-            poster_path=payload.get("poster_path") or "",
+    @classmethod
+    def _media_from_payload(
+        cls, payload: dict[str, Any], category: CatalogueCategory
+    ) -> Media:
+        series = category == "series"
+        image_path = payload.get("poster_path") or ""
+        return Media(
+            source="tmdb",
+            external_id=str(payload["id"]),
+            category=category,
+            title=payload.get("name" if series else "title", ""),
+            release_date=payload.get(
+                "first_air_date" if series else "release_date", ""
+            ),
+            original_title=payload.get(
+                "original_name" if series else "original_title", ""
+            ),
+            image_url=f"{cls.IMAGE_BASE}{image_path}" if image_path else "",
             popularity=float(payload.get("popularity") or 0),
             vote_count=int(payload.get("vote_count") or 0),
         )
 
-    async def search_movies(self, title: str, year: int | None = None) -> list[Movie]:
+    async def search(
+        self, category: CatalogueCategory, title: str, year: int | None = None
+    ) -> list[Media]:
+        if category not in {"movie", "series"}:
+            raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
         params: dict[str, Any] = {
             "query": title,
             "language": "en-US",
@@ -55,44 +73,126 @@ class TMDBClient:
         }
         params.update(self._params())
         if year:
-            params["year"] = year
+            params["year" if category == "movie" else "first_air_date_year"] = year
         response = await self.http.get(
-            f"{self.BASE_URL}/search/movie", params=params, headers=self._headers()
+            f"{self.BASE_URL}/search/{'tv' if category == 'series' else 'movie'}",
+            params=params,
+            headers=self._headers(),
         )
         response.raise_for_status()
-        movies = [
-            self._movie_from_payload(item)
+        media = [
+            self._media_from_payload(item, category)
             for item in response.json().get("results", [])
         ]
-        movies.sort(key=lambda movie: (movie.vote_count, movie.popularity), reverse=True)
-        return movies[:10]
+        media = [item for item in media if is_released(item.release_date)]
+        media.sort(key=lambda item: (item.vote_count, item.popularity), reverse=True)
+        return media[:10]
 
-    async def search_movie(self, title: str, year: int | None = None) -> Movie:
-        movies = await self.search_movies(title, year)
-        if not movies:
-            raise TMDBError(f"TMDB'de film bulunamadı: {title} ({year})")
-        return movies[0]
+    async def popular_page(
+        self, category: CatalogueCategory, page: int, limit: int = 20
+    ) -> list[Media]:
+        if category not in {"movie", "series"}:
+            raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
+        params: dict[str, Any] = {"language": "en-US", "page": page}
+        params.update(self._params())
+        endpoint = "tv" if category == "series" else "movie"
+        response = await self.http.get(
+            f"{self.BASE_URL}/{endpoint}/popular",
+            params=params,
+            headers=self._headers(),
+        )
+        response.raise_for_status()
+        return [
+            self._media_from_payload(item, category)
+            for item in response.json().get("results", [])
+            if is_released(item.get("release_date") or item.get("first_air_date") or "")
+        ][:limit]
 
-    async def get_movie(self, movie_id: int) -> Movie:
+    async def popular(self, category: CatalogueCategory, limit: int = 18) -> list[Media]:
+        if category not in {"movie", "series"}:
+            raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
+        pages = min(3, max(1, (limit + 19) // 20))
+        base_params: dict[str, Any] = {"language": "en-US"}
+        base_params.update(self._params())
+        endpoint = "tv" if category == "series" else "movie"
+        responses = await asyncio.gather(
+            *(
+                self.http.get(
+                    f"{self.BASE_URL}/{endpoint}/popular",
+                    params={**base_params, "page": page},
+                    headers=self._headers(),
+                )
+                for page in range(1, pages + 1)
+            )
+        )
+        media: list[Media] = []
+        seen: set[str] = set()
+        for response in responses:
+            response.raise_for_status()
+            for item in response.json().get("results", []):
+                entry = self._media_from_payload(item, category)
+                if entry.external_id in seen:
+                    continue
+                seen.add(entry.external_id)
+                media.append(entry)
+        media = [entry for entry in media if is_released(entry.release_date)]
+        return media[:limit]
+
+    async def recommendations(
+        self, category: CatalogueCategory, external_id: int, limit: int = 5
+    ) -> list[Media]:
+        if category not in {"movie", "series"}:
+            raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
+        params: dict[str, Any] = {"language": "en-US", "page": 1}
+        params.update(self._params())
+        endpoint = "tv" if category == "series" else "movie"
+        response = await self.http.get(
+            f"{self.BASE_URL}/{endpoint}/{external_id}/recommendations",
+            params=params,
+            headers=self._headers(),
+        )
+        response.raise_for_status()
+        return [
+            self._media_from_payload(item, category)
+            for item in response.json().get("results", [])
+            if is_released(item.get("release_date") or item.get("first_air_date") or "")
+        ][:limit]
+
+    async def get(self, category: CatalogueCategory, external_id: int) -> Media:
+        if category not in {"movie", "series"}:
+            raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
         params: dict[str, Any] = {"language": "en-US"}
         params.update(self._params())
+        endpoint = "tv" if category == "series" else "movie"
         response = await self.http.get(
-            f"{self.BASE_URL}/movie/{movie_id}",
+            f"{self.BASE_URL}/{endpoint}/{external_id}",
             params=params,
             headers=self._headers(),
         )
         if response.status_code == 404:
-            raise TMDBError(f"TMDB film bulunamadı: {movie_id}")
+            label = "dizi" if category == "series" else "film"
+            raise TMDBError(f"TMDB {label} bulunamadı: {external_id}")
         response.raise_for_status()
-        return self._movie_from_payload(response.json())
+        media = self._media_from_payload(response.json(), category)
+        if not is_released(media.release_date):
+            label = "dizi" if category == "series" else "film"
+            raise TMDBError(f"TMDB {label} henüz yayınlanmadı: {external_id}")
+        return media
 
     async def reviews(
-        self, movie_id: int, language: str = "en-US", limit: int = 30
+        self,
+        category: CatalogueCategory,
+        external_id: int,
+        language: str = "en-US",
+        limit: int = 30,
     ) -> list[Comment]:
+        if category not in {"movie", "series"}:
+            raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
         params: dict[str, Any] = {"language": language, "page": 1}
         params.update(self._params())
+        endpoint = "tv" if category == "series" else "movie"
         response = await self.http.get(
-            f"{self.BASE_URL}/movie/{movie_id}/reviews",
+            f"{self.BASE_URL}/{endpoint}/{external_id}/reviews",
             params=params,
             headers=self._headers(),
         )

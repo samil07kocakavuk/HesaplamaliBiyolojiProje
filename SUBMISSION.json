@@ -1,5 +1,5 @@
 {
-  "project_name": "MediaPulse - Film izleyici yorumlarını kaynaklı analiz eden web uygulaması",
+  "project_name": "MediaPulse - Film, dizi ve oyun yorumlarını kaynaklı analiz eden web uygulaması",
   "live_url": "https://DEPLOY-SONRASI",
   "health_endpoint": "https://DEPLOY-SONRASI/health",
   "repo_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje",
@@ -19,6 +19,7 @@
     "Gemini API",
     "TMDB API",
     "Trakt API",
+    "Steam Store/Web API",
     "YouTube Data API",
     "Docker",
     "GitHub Actions"

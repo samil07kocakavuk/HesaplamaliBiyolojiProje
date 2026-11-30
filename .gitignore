@@ -8,7 +8,12 @@ dist/
 build/
 .next/
 *.log
+*.tsbuildinfo
 *.db
 scripts/spike_output.json
 submission/
 .neon
+
+test-results/
+playwright-report/
+blob-report/

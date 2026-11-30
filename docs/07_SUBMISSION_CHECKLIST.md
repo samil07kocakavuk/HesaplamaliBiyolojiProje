@@ -52,7 +52,8 @@ Son güncelleme: 2026-11-29
 - [ ] Ortam değişkenleri (`.env` değerleri) hosting paneline girildi
 - [ ] `CORS_ORIGINS` frontend domainine ayarlandı
 - [ ] `/health` canlıda 200
-- [ ] Canlı film arama + analiz + kaynak linkleri
+- [ ] Canlı kategori switch kataloğu + posterli arama + karta tıklayınca analiz
+- [ ] Film/dizi/oyun analizi; kaynak URL’leri gizli, tek analiz oyu
 - [ ] Cache hit canlıda
 
 ## Demo videosu

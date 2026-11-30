@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
 from .db import async_session_factory
+from .integrations.steam import SteamClient
 from .integrations.tmdb import TMDBClient
 from .integrations.trakt import TraktClient
 from .integrations.youtube import YouTubeClient
@@ -44,6 +45,13 @@ def get_youtube_client(
     settings: Settings = Depends(get_settings),
 ) -> YouTubeClient:
     return YouTubeClient(http, settings)
+
+
+def get_steam_client(
+    http: httpx.AsyncClient = Depends(get_http_client),
+    settings: Settings = Depends(get_settings),
+) -> SteamClient:
+    return SteamClient(http, settings)
 
 
 @lru_cache

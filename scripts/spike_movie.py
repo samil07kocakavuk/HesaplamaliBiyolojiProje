@@ -54,19 +54,26 @@ async def main() -> None:
         trakt = TraktClient(http, SETTINGS)
         youtube = YouTubeClient(http, SETTINGS)
 
-        movie = await tmdb.search_movie(title, year)
-        print(f"TMDB: {movie.title} ({movie.release_date[:4]}) id={movie.tmdb_id}")
+        movies = await tmdb.search("movie", title, year)
+        if not movies:
+            raise RuntimeError(f"TMDB'de film bulunamadı: {title} ({year})")
+        movie = movies[0]
+        print(f"TMDB: {movie.title} ({movie.release_date[:4]}) id={movie.external_id}")
 
         tmdb_reviews, trakt_comments, youtube_comments = await asyncio.gather(
-            safe_call("TMDB reviews", tmdb.reviews(movie.tmdb_id)),
+            safe_call("TMDB reviews", tmdb.reviews("movie", int(movie.external_id))),
             safe_call(
                 "Trakt comments",
-                trakt.comments_for_tmdb(movie.tmdb_id, SETTINGS.max_comments_per_source),
+                trakt.comments_for_tmdb(
+                    int(movie.external_id),
+                    "movie",
+                    SETTINGS.max_comments_per_source,
+                ),
             ),
             safe_call(
                 "YouTube comments",
                 youtube.comments_for_title(
-                    title, year, SETTINGS.max_comments_per_source
+                    title, year, category="movie", per_source=SETTINGS.max_comments_per_source
                 ),
             ),
         )
@@ -82,7 +89,7 @@ async def main() -> None:
     elapsed = time.perf_counter() - started
     output = {
         "movie": {
-            "tmdb_id": movie.tmdb_id,
+            "external_id": movie.external_id,
             "title": movie.title,
             "release_date": movie.release_date,
         },

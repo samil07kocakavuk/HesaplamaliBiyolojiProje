@@ -213,36 +213,43 @@ async def test_analyze_uses_sources_cache_and_source_validation() -> None:
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        search = await client.get("/api/movies/search", params={"q": "Dune", "year": 2024})
-        first = await client.post("/api/analyses", json={"tmdb_id": 693134, "language": "tr"})
+        search = await client.get(
+            "/api/search",
+            params={"category": "movie", "q": "Dune", "year": 2024},
+        )
+        first = await client.post(
+            "/api/analyses",
+            json={"category": "movie", "external_id": "693134", "language": "tr"},
+        )
         calls_after_first = len(calls)
-        second = await client.post("/api/analyses", json={"tmdb_id": 693134, "language": "tr"})
+        second = await client.post(
+            "/api/analyses",
+            json={"category": "movie", "external_id": "693134", "language": "tr"},
+        )
         result = await client.get(f"/api/analyses/{first.json()['analysis_id']}")
         history = await client.get("/api/analyses")
         usage = await client.get(
             "/api/admin/usage", headers={"X-Admin-Token": "secret"}
         )
         unauthorized = await client.get("/api/admin/usage")
-        feedback_up = await client.post(
-            "/api/feedback",
+        analysis_feedback_up = await client.post(
+            "/api/analysis-feedback",
             json={
                 "analysis_id": first.json()["analysis_id"],
-                "source_url": "https://trakt.tv/comments/1",
                 "visitor_id": "test-visitor-1",
                 "vote": "up",
             },
         )
-        feedback_down = await client.post(
-            "/api/feedback",
+        analysis_feedback_down = await client.post(
+            "/api/analysis-feedback",
             json={
                 "analysis_id": first.json()["analysis_id"],
-                "source_url": "https://trakt.tv/comments/1",
                 "visitor_id": "test-visitor-1",
                 "vote": "down",
             },
         )
-        feedback_counts = await client.get(
-            f"/api/feedback/{first.json()['analysis_id']}"
+        analysis_feedback_counts = await client.get(
+            f"/api/analysis-feedback/{first.json()['analysis_id']}"
         )
 
     app.dependency_overrides.clear()
@@ -274,11 +281,9 @@ async def test_analyze_uses_sources_cache_and_source_validation() -> None:
     assert usage.json()["tokens"] == 420
     assert unauthorized.status_code == 401
 
-    assert feedback_up.status_code == 200, feedback_up.text
-    assert feedback_up.json()["up"] == 1
-    assert feedback_down.status_code == 200, feedback_down.text
-    assert feedback_down.json()["up"] == 0
-    assert feedback_down.json()["down"] == 1
-    assert feedback_counts.status_code == 200, feedback_counts.text
-    counts = {item["source_url"]: item for item in feedback_counts.json()}
-    assert counts["https://trakt.tv/comments/1"]["down"] == 1
+    assert analysis_feedback_up.status_code == 200, analysis_feedback_up.text
+    assert analysis_feedback_up.json() == {"up": 1, "down": 0}
+    assert analysis_feedback_down.status_code == 200, analysis_feedback_down.text
+    assert analysis_feedback_down.json() == {"up": 0, "down": 1}
+    assert analysis_feedback_counts.status_code == 200, analysis_feedback_counts.text
+    assert analysis_feedback_counts.json() == {"up": 0, "down": 1}

@@ -1,24 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-type Movie = {
-  tmdb_id: number;
+type Category = "movie" | "series" | "game";
+
+type Media = {
+  category: Category;
+  source: "tmdb" | "steam";
+  external_id: string;
   title: string;
   release_date: string;
-  poster_path: string;
+  image_url: string;
+};
+
+type CatalogPage = {
+  category: Category;
+  items: Media[];
+  next_offset: number;
+  has_more: boolean;
 };
 
 type Aspect = {
   topic: string;
   summary: string;
   source_urls: string[];
-};
-
-type Source = {
-  platform: string;
-  url: string;
-  title: string;
 };
 
 type SentimentBreakdown = {
@@ -34,6 +39,27 @@ type SpoilerSection = {
   details: string[];
 };
 
+type SimilarTitle = {
+  title: string;
+  reason: string;
+};
+
+type TasteGuidance = {
+  if_you_liked: SimilarTitle[];
+  if_you_disliked: SimilarTitle[];
+};
+
+type RewatchDetail = {
+  title: string;
+  detail: string;
+  source_urls: string[];
+  basis: "comments" | "general";
+};
+
+type SimilarMedia = Media & {
+  reason: string;
+};
+
 type AnalysisResult = {
   overall_sentiment: "positive" | "mixed" | "negative" | "insufficient";
   verdict: "watch" | "maybe" | "skip";
@@ -44,10 +70,12 @@ type AnalysisResult = {
   sentiment_breakdown: SentimentBreakdown;
   who_should_watch: string[];
   who_should_skip: string[];
+  taste_guidance?: TasteGuidance;
+  similar_media?: SimilarMedia[];
+  rewatch_details?: RewatchDetail[];
   praised_aspects: Aspect[];
   criticized_aspects: Aspect[];
   data_quality: { sufficient: boolean; limitations: string[] };
-  sources: Source[];
 };
 
 type AnalysisResponse = {
@@ -55,12 +83,6 @@ type AnalysisResponse = {
   cached: boolean;
   latency_ms: number;
   result: AnalysisResult;
-};
-
-type FeedbackCount = {
-  source_url: string;
-  up: number;
-  down: number;
 };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -72,55 +94,173 @@ const sentimentLabels: Record<AnalysisResult["overall_sentiment"], string> = {
   insufficient: "Yetersiz veri",
 };
 
-const verdictLabels: Record<AnalysisResult["verdict"], string> = {
-  watch: "İzle",
-  maybe: "Kararsız",
-  skip: "İzleme",
+const categoryLabels: Record<Category, string> = {
+  movie: "Film",
+  series: "Dizi",
+  game: "Oyun",
 };
 
-const sourceLabels: Record<string, string> = {
-  tmdb: "TMDB",
-  trakt: "Trakt",
-  youtube: "YouTube",
+const searchPlaceholders: Record<Category, string> = {
+  movie: "Örn. Dune: Part Two",
+  series: "Örn. Breaking Bad",
+  game: "Örn. ELDEN RING",
 };
+
+const CATALOG_PAGE_SIZE = 30;
 
 export default function HomePage() {
   const [query, setQuery] = useState("");
   const [year, setYear] = useState("");
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [selected, setSelected] = useState<Movie | null>(null);
+  const [category, setCategory] = useState<Category>("movie");
+  const [mediaItems, setMediaItems] = useState<Media[]>([]);
+  const [selected, setSelected] = useState<Media | null>(null);
   const [language, setLanguage] = useState<"tr" | "en">("tr");
   const [loading, setLoading] = useState<"search" | "analyze" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [showSpoilers, setShowSpoilers] = useState(false);
-  const [feedback, setFeedback] = useState<Record<string, { up: number; down: number }>>(
-    {},
-  );
-  const [myVotes, setMyVotes] = useState<Record<string, "up" | "down">>({});
+  const [analysisFeedback, setAnalysisFeedback] = useState({ up: 0, down: 0 });
+  const [analysisVote, setAnalysisVote] = useState<"up" | "down" | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const catalogRequestId = useRef(0);
+  const [catalogItems, setCatalogItems] = useState<Media[]>([]);
+  const [catalogHasMore, setCatalogHasMore] = useState(true);
+  const [catalogOffset, setCatalogOffset] = useState(0);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogMoreLoading, setCatalogMoreLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
-  async function searchMovies(event: React.FormEvent) {
+  async function loadCatalogPage(offset: number, append: boolean) {
+    const requestId = ++catalogRequestId.current;
+    if (append) setCatalogMoreLoading(true);
+    else setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const params = new URLSearchParams({
+        category,
+        offset: String(offset),
+        limit: String(CATALOG_PAGE_SIZE),
+      });
+      const response = await fetch(`${API_URL}/api/catalog?${params}`);
+      const raw = await response.text();
+      let data: CatalogPage;
+      try {
+        data = JSON.parse(raw) as CatalogPage;
+      } catch {
+        throw new Error("Katalog sunucusu geçerli bir yanıt vermedi.");
+      }
+      if (!response.ok) {
+        throw new Error(
+          (data as unknown as { detail?: string }).detail ??
+            "Katalog yüklenemedi.",
+        );
+      }
+      if (requestId !== catalogRequestId.current) return;
+      setCatalogItems((current) =>
+        append ? [...current, ...data.items] : data.items,
+      );
+      setCatalogOffset(data.next_offset);
+      setCatalogHasMore(data.has_more);
+    } catch (loadError) {
+      if (requestId === catalogRequestId.current) {
+        setCatalogError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Katalog yüklenemedi.",
+        );
+      }
+    } finally {
+      if (requestId === catalogRequestId.current) {
+        if (append) setCatalogMoreLoading(false);
+        else setCatalogLoading(false);
+      }
+    }
+  }
+
+  async function loadMoreCatalog() {
+    if (!catalogHasMore || catalogLoading || catalogMoreLoading) return;
+    await loadCatalogPage(catalogOffset, true);
+  }
+
+  useEffect(() => {
+    setCatalogItems([]);
+    setCatalogOffset(0);
+    setCatalogHasMore(true);
+    setCatalogLoading(true);
+    setCatalogMoreLoading(false);
+    void loadCatalogPage(0, false);
+    // Category is the pagination key; the function is intentionally recreated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category]);
+
+  useEffect(() => {
+    if (analysis) {
+      document
+        .getElementById("analysis-result")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [analysis]);
+
+  useEffect(() => {
+    if (error) {
+      document
+        .getElementById("error-card")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
+
+  function changeCategory(next: Category) {
+    setCategory(next);
+    setQuery("");
+    setYear("");
+    setMediaItems([]);
+    setSelected(null);
+    setAnalysis(null);
+    setError(null);
+    setShowSpoilers(false);
+    setAnalysisFeedback({ up: 0, down: 0 });
+    setAnalysisVote(null);
+  }
+
+  function clearSearch() {
+    setQuery("");
+    setYear("");
+    setMediaItems([]);
+    setSelected(null);
+    setAnalysis(null);
+    setError(null);
+    setShowSpoilers(false);
+    setAnalysisFeedback({ up: 0, down: 0 });
+    setAnalysisVote(null);
+  }
+
+  async function searchMedia(event: React.FormEvent) {
     event.preventDefault();
     if (!query.trim()) return;
     setLoading("search");
     setError(null);
     setAnalysis(null);
     setSelected(null);
-    setMovies([]);
+    setMediaItems([]);
     setShowSpoilers(false);
-    setMyVotes({});
+    setAnalysisFeedback({ up: 0, down: 0 });
+    setAnalysisVote(null);
 
     try {
-      const params = new URLSearchParams({ q: query.trim() });
-      if (year.trim()) params.set("year", year.trim());
-      const response = await fetch(`${API_URL}/api/movies/search?${params}`);
+      const params = new URLSearchParams({ category, q: query.trim() });
+      if (year.trim() && category !== "game") params.set("year", year.trim());
+      const response = await fetch(`${API_URL}/api/search?${params}`);
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.detail ?? "Film araması başarısız oldu.");
+        throw new Error(
+          data.detail ?? `${categoryLabels[category]} araması başarısız oldu.`,
+        );
       }
-      setMovies(data);
+      setMediaItems(data);
       if (data.length === 0) {
-        setError("Film bulunamadı. Adı veya yılı değiştirip tekrar dene.");
+        setError(
+          `${categoryLabels[category]} bulunamadı. Adı veya yılı değiştirip tekrar dene.`,
+        );
       }
     } catch (searchError) {
       setError(searchError instanceof Error ? searchError.message : "Bilinmeyen hata.");
@@ -129,19 +269,25 @@ export default function HomePage() {
     }
   }
 
-  async function analyzeMovie() {
-    if (!selected) return;
+  async function analyzeMedia(target: Media | null = selected) {
+    if (!target) return;
+    setSelected(target);
     setLoading("analyze");
     setError(null);
     setAnalysis(null);
     setShowSpoilers(false);
-    setMyVotes({});
+    setAnalysisFeedback({ up: 0, down: 0 });
+    setAnalysisVote(null);
 
     try {
       const response = await fetch(`${API_URL}/api/analyses`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tmdb_id: selected.tmdb_id, language }),
+        body: JSON.stringify({
+          category: target.category,
+          external_id: target.external_id,
+          language,
+        }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -155,8 +301,7 @@ export default function HomePage() {
         throw new Error("Analiz başarısız oldu.");
       }
       setAnalysis(data);
-      setFeedback({});
-      await loadFeedback(data.analysis_id);
+      await loadAnalysisFeedback(data.analysis_id);
     } catch (analysisError) {
       setError(
         analysisError instanceof Error ? analysisError.message : "Bilinmeyen hata.",
@@ -166,18 +311,30 @@ export default function HomePage() {
     }
   }
 
-  async function loadFeedback(analysisId: string) {
+  async function chooseMedia(target: Media) {
+    if (loading !== null) return;
+    setSelected(target);
+    setAnalysis(null);
+    setError(null);
+    setShowSpoilers(false);
+    setAnalysisFeedback({ up: 0, down: 0 });
+    setAnalysisVote(null);
+    requestAnimationFrame(() => {
+      document
+        .getElementById("selected-media")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    await analyzeMedia(target);
+  }
+
+  async function loadAnalysisFeedback(analysisId: string) {
     try {
-      const response = await fetch(`${API_URL}/api/feedback/${analysisId}`);
+      const response = await fetch(`${API_URL}/api/analysis-feedback/${analysisId}`);
       if (!response.ok) return;
-      const data: FeedbackCount[] = await response.json();
-      setFeedback(
-        Object.fromEntries(
-          data.map((item) => [item.source_url, { up: item.up, down: item.down }]),
-        ),
-      );
+      const data: { up: number; down: number } = await response.json();
+      setAnalysisFeedback(data);
     } catch {
-      // Feedback is optional; analysis remains usable without it.
+      // Feedback is optional; the analysis remains usable without it.
     }
   }
 
@@ -190,29 +347,22 @@ export default function HomePage() {
     return created;
   }
 
-  async function vote(
-    analysisId: string,
-    sourceUrl: string,
-    value: "up" | "down",
-  ) {
+  async function voteAnalysis(value: "up" | "down") {
+    if (!analysis) return;
     try {
-      const response = await fetch(`${API_URL}/api/feedback`, {
+      const response = await fetch(`${API_URL}/api/analysis-feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          analysis_id: analysisId,
-          source_url: sourceUrl,
+          analysis_id: analysis.analysis_id,
           visitor_id: ensureVisitorId(),
           vote: value,
         }),
       });
       if (!response.ok) return;
-      const data: FeedbackCount = await response.json();
-      setFeedback((current) => ({
-        ...current,
-        [sourceUrl]: { up: data.up, down: data.down },
-      }));
-      setMyVotes((current) => ({ ...current, [sourceUrl]: value }));
+      const data: { up: number; down: number } = await response.json();
+      setAnalysisFeedback(data);
+      setAnalysisVote(value);
     } catch {
       // Voting is optional; ignore network failures.
     }
@@ -221,6 +371,52 @@ export default function HomePage() {
   const breakdown = analysis?.result.sentiment_breakdown;
   const labeled = breakdown ? breakdown.positive + breakdown.neutral + breakdown.negative : 0;
   const percent = (value: number) => (labeled ? Math.round((value / labeled) * 100) : 0);
+  const selectedCategory = selected?.category ?? "movie";
+  const actionVerb = selectedCategory === "game" ? "oynanır" : "izlenir";
+  const actionVerbNegative = selectedCategory === "game" ? "oynanmaz" : "izlenmez";
+  const personalAction = selectedCategory === "game" ? "oyna" : "izle";
+  const personalActionNegative = selectedCategory === "game" ? "oynama" : "izleme";
+  const personalActionDative = selectedCategory === "game" ? "oynamaya" : "izlemeye";
+  const contentAccusative =
+    selectedCategory === "game"
+      ? "oyunu"
+      : selectedCategory === "series"
+        ? "diziyi"
+        : "filmi";
+  const tasteLiked = analysis?.result.taste_guidance?.if_you_liked ?? [];
+  const tasteDisliked = analysis?.result.taste_guidance?.if_you_disliked ?? [];
+  const similarMedia = analysis?.result.similar_media ?? [];
+  const rewatchDetails = analysis?.result.rewatch_details ?? [];
+  const isSearching = mediaItems.length > 0;
+  const visibleItems = isSearching ? mediaItems : catalogItems;
+  const hasMore = !isSearching && catalogHasMore;
+  const verdictHeadline =
+    analysis?.result.overall_sentiment === "insufficient"
+      ? "Bu içerik için topluluk yorumu henüz yeterli değil."
+      : analysis?.result.verdict === "watch"
+        ? `Topluluğun büyük kısmı bu ${contentAccusative} ${personalActionDative} değer buluyor.`
+        : analysis?.result.verdict === "skip"
+          ? `Topluluğun büyük kısmı bu ${contentAccusative} ${personalActionDative} değer bulmuyor.`
+          : analysis?.result.verdict === "maybe"
+            ? `Topluluk bu ${contentAccusative} ${personalActionDative} değer bulmakta ikiye bölünmüş.`
+            : "";
+
+  useEffect(() => {
+    if (!hasMore || catalogLoading || catalogMoreLoading || !loadMoreRef.current) {
+      return;
+    }
+    const node = loadMoreRef.current;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) void loadMoreCatalog();
+      },
+      { rootMargin: "320px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+    // loadMoreCatalog follows the current category/offset state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMore, catalogLoading, catalogMoreLoading, isSearching, catalogOffset]);
 
   return (
     <main className="shell">
@@ -229,26 +425,79 @@ export default function HomePage() {
           <span className="brand-mark">MP</span>
           <span>MediaPulse</span>
         </div>
-        <h1>
-          Puanı değil, <em>insanların ne düşündüğünü</em> gör.
-        </h1>
-        <p className="lede">
-          Trakt, TMDB ve YouTube’daki gerçek izleyici yorumlarını tek yerde
-          toplar; temaları ve kaynaklarıyla birlikte özetler.
-        </p>
+        <div className="hero-grid">
+          <div className="hero-copy">
+            <p className="hero-kicker">KAMUSAL YORUM ARŞİVİ · 01</p>
+            <h1>
+              Puanı değil,
+              <br />
+              <em>insanların ne düşündüğünü</em> gör.
+            </h1>
+            <p className="lede">
+              Film, dizi ve oyunlar hakkındaki gerçek izleyici ve oyuncu
+              yorumlarını Trakt, TMDB, Steam ve YouTube’dan tek yerde toplar;
+              temaları ve kaynaklarıyla birlikte özetler.
+            </p>
+          </div>
+          <aside className="hero-aside">
+            <span className="aside-label">KAYNAKLAR</span>
+            <ul>
+              <li>TMDB <span>film / dizi</span></li>
+              <li>TRAKT <span>izleyici</span></li>
+              <li>STEAM <span>oyuncu</span></li>
+              <li>YOUTUBE <span>tartışma</span></li>
+            </ul>
+            <p>Film. Dizi. Oyun. Tek bir topluluk okuması.</p>
+          </aside>
+        </div>
       </header>
 
+      <nav className="category-switch" role="tablist" aria-label="Kategori seç">
+        {(["movie", "series", "game"] as Category[]).map((item) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={category === item}
+            className={category === item ? "active" : ""}
+            onClick={() => changeCategory(item)}
+            disabled={loading !== null}
+          >
+            <span>{categoryLabels[item]}</span>
+          </button>
+        ))}
+      </nav>
+
       <section className="search-card">
-        <form onSubmit={searchMovies} className="search-form">
-          <label className="field grow">
-            <span>Film adı</span>
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Örn. Dune: Part Two"
-              autoComplete="off"
-            />
-          </label>
+        <form onSubmit={searchMedia} className="search-form">
+          <div className="field grow">
+            <label htmlFor="media-search">{categoryLabels[category]} adı</label>
+            <div className="search-box">
+              <svg
+                className="search-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+              <input
+                id="media-search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={searchPlaceholders[category]}
+                autoComplete="off"
+              />
+              <button
+                type="submit"
+                className="search-submit"
+                disabled={loading !== null}
+              >
+                {loading === "search" && <span className="spinner-inline" />}
+                {loading === "search" ? "Aranıyor" : "Ara"}
+              </button>
+            </div>
+          </div>
           <label className="field year">
             <span>Yıl (opsiyonel)</span>
             <input
@@ -256,46 +505,43 @@ export default function HomePage() {
               onChange={(event) => setYear(event.target.value)}
               inputMode="numeric"
               placeholder="2024"
+              disabled={category === "game"}
             />
           </label>
-          <button type="submit" className="primary" disabled={loading !== null}>
-            {loading === "search" ? "Aranıyor…" : "Film ara"}
-          </button>
         </form>
-
-        {movies.length > 0 && (
-          <div className="movie-list" role="list">
-            {movies.map((movie) => (
-              <button
-                key={movie.tmdb_id}
-                type="button"
-                role="listitem"
-                className={`movie-option ${selected?.tmdb_id === movie.tmdb_id ? "selected" : ""}`}
-                onClick={() => {
-                  setSelected(movie);
-                  setAnalysis(null);
-                  setError(null);
-                  setShowSpoilers(false);
-                }}
-              >
-                <span className="movie-title">{movie.title}</span>
-                <span className="movie-year">
-                  {movie.release_date ? movie.release_date.slice(0, 4) : "—"}
-                </span>
-              </button>
-            ))}
-          </div>
+        {!isSearching && (
+          <p className="search-hint">
+            Katalogda gez veya {categoryLabels[category].toLocaleLowerCase("tr")} adıyla ara.
+          </p>
         )}
       </section>
 
+      {error && (
+        <section className="error-card" id="error-card" role="alert">
+          <strong>Bir sorun var.</strong>
+          <p>{error}</p>
+        </section>
+      )}
+
       {selected && (
-        <section className="analyze-card">
-          <div>
-            <p className="eyebrow">Seçilen film</p>
-            <h2>{selected.title}</h2>
-            <p className="muted">
-              {selected.release_date ? selected.release_date.slice(0, 4) : "—"}
-            </p>
+        <section className="analyze-card" id="selected-media">
+          <div className="selected-summary">
+            {selected.image_url && (
+              <img
+                className={`selected-thumb ${selected.category}`}
+                src={selected.image_url}
+                alt=""
+              />
+            )}
+            <div>
+              <p className="eyebrow">
+                Seçilen {categoryLabels[selected.category].toLocaleLowerCase("tr")}
+              </p>
+              <h2>{selected.title}</h2>
+              <p className="muted">
+                {selected.release_date ? selected.release_date.slice(0, 4) : "—"}
+              </p>
+            </div>
           </div>
           <div className="analyze-actions">
             <label className="field compact">
@@ -311,33 +557,31 @@ export default function HomePage() {
             <button
               type="button"
               className="primary"
-              onClick={analyzeMovie}
+              onClick={() => analyzeMedia()}
               disabled={loading !== null}
             >
               {loading === "analyze" ? "Yorumlar okunuyor…" : "Analiz et"}
             </button>
           </div>
           {loading === "analyze" && (
-            <p className="loading-note">
-              Kaynaklar toplanıyor, yorumlar sınıflandırılıyor ve özetleniyor.
-              Bu genellikle 6–12 saniye sürer.
-            </p>
+            <div className="ai-loader" role="status" aria-live="polite">
+              <span className="loader-orbit" aria-hidden="true" />
+              <div>
+                <strong>Topluluk okuması hazırlanıyor</strong>
+                <span>
+                  Kaynaklar taranıyor · yorumlar etiketleniyor · özet yazılıyor
+                </span>
+              </div>
+            </div>
           )}
         </section>
       )}
 
-      {error && (
-        <section className="error-card" role="alert">
-          <strong>Bir sorun var.</strong>
-          <p>{error}</p>
-        </section>
-      )}
-
       {analysis && breakdown && (
-        <section className="result">
+        <section className="result" id="analysis-result">
           <div className="result-head">
             <div>
-              <p className="eyebrow">İzleyici özeti</p>
+              <p className="eyebrow">Topluluk özeti</p>
               <h2>{selected?.title}</h2>
             </div>
             <div className={`sentiment ${analysis.result.overall_sentiment}`}>
@@ -347,15 +591,15 @@ export default function HomePage() {
 
           <div className={`verdict-card ${analysis.result.verdict}`}>
             <div>
-              <p className="eyebrow">İzleme kararı</p>
-              <h3>{verdictLabels[analysis.result.verdict]}</h3>
+              <p className="eyebrow">Topluluk kararı</p>
+              <h3>{verdictHeadline}</h3>
             </div>
             <p>{analysis.result.verdict_reason}</p>
           </div>
 
           <div className="meter-card">
             <div className="meter-head">
-              <h3>İzleyici duygu dağılımı</h3>
+              <h3>Topluluk duygu dağılımı</h3>
               <span className="muted">
                 {labeled}/{breakdown.total} yorum sınıflandırıldı
               </span>
@@ -398,7 +642,7 @@ export default function HomePage() {
 
           {!analysis.result.data_quality.sufficient && (
             <div className="warning">
-              Bu film için yeterli yorum bulunamadı; özet sınırlı veriye dayanıyor.
+              Bu içerik için yeterli yorum bulunamadı; özet sınırlı veriye dayanıyor.
             </div>
           )}
 
@@ -434,12 +678,32 @@ export default function HomePage() {
                   ))}
                 </ul>
               )}
+              {rewatchDetails.length > 0 && (
+                <div className="rewatch-section">
+                  <h3>Fark etmemiş olabileceğin detaylar</h3>
+                  <p className="fine-print">
+                    Bunlar izleme sonrası okunmalı; kaynak yoksa AI genel bilgisi
+                    olarak işaretlenmiştir.
+                  </p>
+                  {rewatchDetails.map((detail) => (
+                    <article key={detail.title} className="rewatch-item">
+                      <h4>
+                        {detail.title}{" "}
+                        <span className="basis-tag">
+                          {detail.basis === "general" ? "genel bilgi" : "yorum kaynaklı"}
+                        </span>
+                      </h4>
+                      <p>{detail.detail}</p>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           <div className="audience-grid">
             <div className="summary-block">
-              <h3>Kime göre izlenir?</h3>
+              <h3>Kime göre {actionVerb}?</h3>
               <ul>
                 {analysis.result.who_should_watch.map((item) => (
                   <li key={item}>{item}</li>
@@ -447,7 +711,7 @@ export default function HomePage() {
               </ul>
             </div>
             <div className="summary-block">
-              <h3>Kime göre izlenmez?</h3>
+              <h3>Kime göre {actionVerbNegative}?</h3>
               <ul>
                 {analysis.result.who_should_skip.map((item) => (
                   <li key={item}>{item}</li>
@@ -455,6 +719,68 @@ export default function HomePage() {
               </ul>
             </div>
           </div>
+
+          {similarMedia.length > 0 && (
+            <div className="similar-section">
+              <div className="similar-head">
+                <div>
+                  <p className="eyebrow">Bunu sevdiysen</p>
+                  <h3>Bunlara da şans ver</h3>
+                </div>
+                <p className="catalog-subtitle">Karta tıkla, yorumları gör.</p>
+              </div>
+              <div className="similar-row">
+                {similarMedia.map((item) => (
+                  <MediaCard
+                    key={`${item.category}:${item.external_id}`}
+                    item={item}
+                    note={item.reason}
+                    onSelect={chooseMedia}
+                    disabled={loading !== null}
+                  />
+                ))}
+              </div>
+              {tasteDisliked.length > 0 && (
+                <p className="dislike-note">
+                  Bunları sevmediysen {personalActionNegative}:{" "}
+                  {tasteDisliked.map((item) => item.title).join(" · ")}
+                </p>
+              )}
+            </div>
+          )}
+
+          {similarMedia.length === 0 && (tasteLiked.length > 0 || tasteDisliked.length > 0) && (
+            <div className="taste-section">
+              <div className="section-note">
+                <p className="eyebrow">Zevk eşleşmesi</p>
+                <p>AI’nin genel bilgisine dayalı tahmin; yorum kaynağı değil.</p>
+              </div>
+              <div className="taste-grid">
+                <div className="taste-block">
+                  <h3>Bunları sevdiysen {personalAction}</h3>
+                  <ul>
+                    {tasteLiked.map((item) => (
+                      <li key={item.title}>
+                        <strong>{item.title}</strong>
+                        {item.reason && <span>{item.reason}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="taste-block">
+                  <h3>Bunları sevmediysen {personalActionNegative}</h3>
+                  <ul>
+                    {tasteDisliked.map((item) => (
+                      <li key={item.title}>
+                        <strong>{item.title}</strong>
+                        {item.reason && <span>{item.reason}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="aspect-grid">
             <div className="aspect-column">
@@ -466,7 +792,6 @@ export default function HomePage() {
                 <article key={aspect.topic} className="aspect">
                   <h4>{aspect.topic}</h4>
                   <p>{aspect.summary}</p>
-                  <SourceLinks urls={aspect.source_urls} />
                 </article>
               ))}
             </div>
@@ -479,70 +804,160 @@ export default function HomePage() {
                 <article key={aspect.topic} className="aspect">
                   <h4>{aspect.topic}</h4>
                   <p>{aspect.summary}</p>
-                  <SourceLinks urls={aspect.source_urls} />
                 </article>
               ))}
             </div>
           </div>
 
-          <div className="sources">
-            <h3>Kaynaklar</h3>
-            <div className="source-grid">
-              {analysis.result.sources.map((source) => (
-                <div key={source.url} className="source-card">
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="source"
-                  >
-                    <span className="source-platform">
-                      {sourceLabels[source.platform] ?? source.platform}
-                    </span>
-                    <span className="source-title">{source.title || source.url}</span>
-                  </a>
-                  <div className="source-actions">
-                    <span>Faydalı mı?</span>
-                    <button
-                      type="button"
-                      className={`vote-button ${myVotes[source.url] === "up" ? "active" : ""}`}
-                      onClick={() => vote(analysis.analysis_id, source.url, "up")}
-                    >
-                      👍 {feedback[source.url]?.up ?? 0}
-                    </button>
-                    <button
-                      type="button"
-                      className={`vote-button ${myVotes[source.url] === "down" ? "active" : ""}`}
-                      onClick={() => vote(analysis.analysis_id, source.url, "down")}
-                    >
-                      👎 {feedback[source.url]?.down ?? 0}
-                    </button>
-                  </div>
-                </div>
-              ))}
+          <div className="analysis-vote">
+            <div>
+              <p className="eyebrow">Geri bildirim</p>
+              <h3>Bu açıklama faydalı mı?</h3>
+              <p className="fine-print">
+                {analysis.cached
+                  ? "Önbellekten getirildi."
+                  : `Analiz süresi: ${(analysis.latency_ms / 1000).toFixed(1)} sn.`}
+              </p>
             </div>
-            <p className="fine-print">
-              Bu özet yalnızca bu kaynaklardaki kamusal yorumlara dayanır; tüm
-              izleyicileri temsil etmez.{" "}
-              {analysis.cached
-                ? "Önbellekten getirildi."
-                : `Süre: ${(analysis.latency_ms / 1000).toFixed(1)} sn.`}
-            </p>
+            <div className="analysis-vote-actions">
+              <button
+                type="button"
+                className={`vote-button ${analysisVote === "up" ? "active" : ""}`}
+                onClick={() => voteAnalysis("up")}
+                aria-label="Bu açıklama faydalı"
+              >
+                <span>↑</span> Faydalı <b>{analysisFeedback.up}</b>
+              </button>
+              <button
+                type="button"
+                className={`vote-button ${analysisVote === "down" ? "active" : ""}`}
+                onClick={() => voteAnalysis("down")}
+                aria-label="Bu açıklama faydalı değil"
+              >
+                <span>↓</span> Faydalı değil <b>{analysisFeedback.down}</b>
+              </button>
+            </div>
           </div>
         </section>
       )}
+      <section className="catalog">
+        <div className="catalog-head">
+          <div>
+            <p className="eyebrow">{isSearching ? "Arama sonuçları" : "Katalog"}</p>
+            <h2>
+              {isSearching
+                ? `${categoryLabels[category]} araması`
+                : `${categoryLabels[category]} arşivi`}
+            </h2>
+            <p className="catalog-subtitle">
+              {isSearching
+                ? `“${query}” için ${mediaItems.length} sonuç`
+                : `${catalogItems.length}${catalogHasMore ? "+" : ""} yüklendi · ${category === "game" ? "popülerlik sırası · " : ""}bir karta tıkla, yorumları gör`}
+            </p>
+          </div>
+          {isSearching && (
+            <button type="button" className="text-button" onClick={clearSearch}>
+              ← Kataloğa dön
+            </button>
+          )}
+        </div>
+
+        {catalogLoading && (
+          <div className={`catalog-skeleton-grid ${category}`} aria-label="Katalog yükleniyor">
+            {Array.from({ length: 12 }, (_, index) => (
+              <div key={index} className="catalog-skeleton-card" />
+            ))}
+          </div>
+        )}
+
+        {catalogError && !catalogLoading && (
+          <div className="catalog-error">
+            <strong>Katalog yüklenemedi.</strong>
+            <span>{catalogError}</span>
+            <span>Arama kutusunu kullanmaya devam edebilirsin.</span>
+          </div>
+        )}
+
+        {!catalogLoading && (
+          <div className={`catalog-grid ${category}`} role="list">
+            {visibleItems.map((item) => (
+              <MediaCard
+                key={`${item.category}:${item.external_id}`}
+                item={item}
+                onSelect={chooseMedia}
+                disabled={loading !== null}
+              />
+            ))}
+          </div>
+        )}
+
+        {!catalogLoading && visibleItems.length === 0 && (
+          <p className="empty-state">
+            Bu kategoride şu an katalog öğesi yok. Arama kutusunu dene.
+          </p>
+        )}
+
+        {!isSearching && hasMore && (
+          <div className="load-more" ref={loadMoreRef}>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => void loadMoreCatalog()}
+              disabled={catalogMoreLoading}
+            >
+              {catalogMoreLoading
+                ? "Yükleniyor…"
+                : `+ 30 ${categoryLabels[category].toLocaleLowerCase("tr")} daha`}
+            </button>
+          </div>
+        )}
+
+        {!isSearching && !hasMore && visibleItems.length > 0 && (
+          <p className="catalog-end">
+            {categoryLabels[category]} kataloğunun sonu · {catalogItems.length} öğe
+          </p>
+        )}
+      </section>
+
     </main>
   );
 }
 
-function SourceLinks({ urls }: { urls: string[] }) {
+function MediaCard({
+  item,
+  note,
+  onSelect,
+  disabled,
+}: {
+  item: Media;
+  note?: string;
+  onSelect: (item: Media) => void;
+  disabled: boolean;
+}) {
+  const year = item.release_date ? item.release_date.slice(0, 4) : "";
   return (
-    <div className="source-links">
-      {urls.slice(0, 3).map((url, index) => (
-        <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-          kaynak {index + 1} ↗
-        </a>
-      ))}
-    </div>
+    <button
+      type="button"
+      role="listitem"
+      className={`media-card ${item.category}`}
+      onClick={() => onSelect(item)}
+      disabled={disabled}
+      aria-label={`${item.title} yorumlarını göster`}
+    >
+      <span className="media-poster">
+        {item.image_url ? (
+          <img src={item.image_url} alt="" />
+        ) : (
+          <span className="media-card-fallback">
+            {item.title.slice(0, 2).toLocaleUpperCase("tr")}
+          </span>
+        )}
+      </span>
+      <span className="media-meta">
+        <strong>{item.title}</strong>
+        {year && <span>{year}</span>}
+        {note && <span className="media-reason">{note}</span>}
+      </span>
+    </button>
   );
 }

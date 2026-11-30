@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 
 from ..config import Settings
-from ..models import Comment
+from ..models import Category, Comment
 from ..text import clean_text
 
 
@@ -27,10 +27,12 @@ class YouTubeClient:
         self,
         title: str,
         year: int | None = None,
+        category: Category = "movie",
         per_source: int = 30,
         max_videos: int = 5,
     ) -> list[Comment]:
-        query = f"{title} {year or ''} review".strip()
+        label = {"movie": "movie", "series": "TV series", "game": "game"}[category]
+        query = f"{title} {year or ''} {label} review".strip()
         search = await self.http.get(
             f"{self.BASE_URL}/search",
             params={

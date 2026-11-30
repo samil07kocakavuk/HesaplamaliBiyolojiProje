@@ -49,15 +49,18 @@ Bu komut `neon.ts` oluşturur ve `DATABASE_URL`’i `.env`’e çeker; `.neon` g
 
 ```bash
 curl -i https://<backend>/health
-curl -i "https://<backend>/api/movies/search?q=Dune"
+curl -i "https://<backend>/api/search?category=movie&q=Dune"
+curl -i "https://<backend>/api/search?category=series&q=Breaking%20Bad"
+curl -i "https://<backend>/api/search?category=game&q=Elden%20Ring"
 ```
 
 - [ ] `/health` 200 ve `db: ok`
 - [ ] Frontend canlı URL açılıyor
-- [ ] Film arama çalışıyor
+- [ ] Film, dizi ve oyun arama çalışıyor
 - [ ] Analiz gerçek yorumlarla dönüyor
-- [ ] Kaynak linkleri açılıyor
-- [ ] Aynı film ikinci kez cache’ten dönüyor
+- [ ] Film/dizi “İzle”, oyun “Oyna” kararı doğru etiketleniyor
+- [ ] Tek analiz geri bildirimi çalışıyor; kaynak URL’leri görünmüyor
+- [ ] Aynı içerik ikinci kez cache’ten dönüyor
 - [ ] Rate limit/ bütçe limiti çalışıyor
 - [ ] GitHub Actions yeşil
 - [ ] `SUBMISSION.json` gerçek URL’lerle güncellendi

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
@@ -12,46 +14,78 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .analysis import Analysis, AnalysisError, summarize
+from .analysis import Analysis, AnalysisError, SimilarMedia, summarize
 from .config import Settings, get_settings
 from .db import Analysis as AnalysisRow
-from .db import SourceFeedback, UsageEvent
+from .db import AnalysisFeedback, UsageEvent
 from .dependencies import (
     get_http_client,
     get_rate_limiter,
     get_session,
+    get_steam_client,
     get_tmdb_client,
     get_trakt_client,
     get_youtube_client,
 )
+from .integrations.gemini_web import research_web
+from .integrations.steam import SteamClient, SteamError
 from .integrations.tmdb import TMDBClient, TMDBError
 from .integrations.trakt import TraktClient
 from .integrations.youtube import YouTubeClient
-from .models import Comment
+from .models import Category, Comment, Media, MediaSource, release_year
 from .services.aggregate import dedupe_comments
 from .services.cache import (
     get_cached_analysis,
-    get_media_item_by_tmdb_id,
+    get_media_item,
     get_or_create_media_item,
     record_usage,
     save_analysis,
 )
 from .services.limits import SlidingWindowLimiter
 
+logger = logging.getLogger("mediapulse.catalog")
+
 router = APIRouter(prefix="/api")
-PROMPT_VERSION = "v3"
+PROMPT_VERSION = "v8"
 
 
-class MovieSearchItem(BaseModel):
-    tmdb_id: int
+class MediaSearchItem(BaseModel):
+    category: Category
+    source: MediaSource
+    external_id: str
     title: str
     release_date: str = ""
-    poster_path: str = ""
+    image_url: str = ""
+
+
+class CatalogPage(BaseModel):
+    category: Category
+    items: list[MediaSearchItem]
+    next_offset: int
+    has_more: bool
 
 
 class AnalysisRequest(BaseModel):
-    tmdb_id: int = Field(gt=0)
+    category: Category
+    external_id: str = Field(min_length=1, max_length=32, pattern=r"^\d+$")
     language: Literal["tr", "en"] = "tr"
+
+
+CATALOG_TTL_SECONDS = 300
+
+
+@dataclass
+class _CatalogState:
+    items: list[Media] = field(default_factory=list)
+    seen: set[str] = field(default_factory=set)
+    next_tmdb_page: int = 1
+    next_steam_page: int = 0
+    exhausted: bool = False
+    updated_at: float = 0.0
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+_catalog_states: dict[Category, _CatalogState] = {}
 
 
 class AnalysisResponse(BaseModel):
@@ -69,56 +103,163 @@ class AnalysisSummary(BaseModel):
     created_at: str
 
 
-class FeedbackRequest(BaseModel):
+class AnalysisFeedbackRequest(BaseModel):
     analysis_id: UUID
-    source_url: str = Field(min_length=1, max_length=2000)
     visitor_id: str = Field(min_length=8, max_length=64)
     vote: Literal["up", "down"]
 
 
-class FeedbackCount(BaseModel):
-    source_url: str
+class AnalysisFeedbackCount(BaseModel):
     up: int
     down: int
 
 
-@router.get("/movies/search", response_model=list[MovieSearchItem])
-async def search_movies(
+def _search_item(item: Media) -> MediaSearchItem:
+    return MediaSearchItem(
+        category=item.category,
+        source=item.source,
+        external_id=item.external_id,
+        title=item.title,
+        release_date=item.release_date,
+        image_url=item.image_url,
+    )
+
+
+@router.get("/search", response_model=list[MediaSearchItem])
+async def search_media(
+    category: Category = Query(...),
     q: str = Query(min_length=1, max_length=120),
     year: int | None = Query(default=None, ge=1888, le=2100),
     tmdb: TMDBClient = Depends(get_tmdb_client),
-) -> list[MovieSearchItem]:
+    steam: SteamClient = Depends(get_steam_client),
+) -> list[MediaSearchItem]:
     try:
-        movies = await tmdb.search_movies(q, year)
-    except TMDBError as exc:
+        media = (
+            await steam.search_games(q)
+            if category == "game"
+            else await tmdb.search(category, q, year)
+        )
+    except (TMDBError, SteamError, httpx.HTTPError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return [
-        MovieSearchItem(
-            tmdb_id=movie.tmdb_id,
-            title=movie.title,
-            release_date=movie.release_date,
-            poster_path=movie.poster_path,
-        )
-        for movie in movies
-    ]
+    return [_search_item(item) for item in media]
+
+
+@router.get("/catalog", response_model=CatalogPage)
+async def catalog(
+    category: Category = Query(...),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=30, ge=1, le=30),
+    tmdb: TMDBClient = Depends(get_tmdb_client),
+    steam: SteamClient = Depends(get_steam_client),
+) -> CatalogPage:
+    now = time.monotonic()
+    state = _catalog_states.get(category)
+    if state is None or now - state.updated_at >= CATALOG_TTL_SECONDS:
+        state = _CatalogState(updated_at=now)
+        _catalog_states[category] = state
+
+    target = offset + limit
+    async with state.lock:
+        empty_pages = 0
+        if category in {"movie", "series"}:
+            while len(state.items) < target and not state.exhausted:
+                try:
+                    page = await tmdb.popular_page(
+                        category, state.next_tmdb_page
+                    )
+                except (TMDBError, httpx.HTTPError) as exc:
+                    logger.warning("TMDB katalog sayfası alınamadı: %s", exc)
+                    state.exhausted = True
+                    break
+                state.next_tmdb_page += 1
+                if not page:
+                    state.exhausted = True
+                    break
+                added = 0
+                for item in page:
+                    if item.external_id not in state.seen:
+                        state.seen.add(item.external_id)
+                        state.items.append(item)
+                        added += 1
+                empty_pages = empty_pages + 1 if added == 0 else 0
+                if empty_pages >= 2 or state.next_tmdb_page > 500:
+                    state.exhausted = True
+        else:
+            while len(state.items) < target and not state.exhausted:
+                failed = False
+                try:
+                    page = await steam.catalog_page(state.next_steam_page)
+                except (SteamError, httpx.HTTPError) as exc:
+                    logger.warning("Oyun katalog sayfası alınamadı: %s", exc)
+                    failed = True
+                    page = []
+                if not failed:
+                    state.next_steam_page += 1
+                if failed:
+                    if not state.items:
+                        try:
+                            page = await steam.featured_games(limit)
+                        except (SteamError, httpx.HTTPError):
+                            page = []
+                    if not page:
+                        state.exhausted = True
+                    break
+                added = 0
+                for item in page:
+                    if item.external_id not in state.seen:
+                        state.seen.add(item.external_id)
+                        state.items.append(item)
+                        added += 1
+                empty_pages = empty_pages + 1 if added == 0 else 0
+                if not page or empty_pages >= 2 or state.next_steam_page > 100:
+                    state.exhausted = True
+        state.updated_at = now
+
+    items = state.items[offset:target]
+    next_offset = offset + len(items)
+    has_more = next_offset < len(state.items) or not state.exhausted
+    return CatalogPage(
+        category=category,
+        items=[_search_item(item) for item in items],
+        next_offset=next_offset,
+        has_more=has_more,
+    )
+
 
 
 async def _collect_comments(
     tmdb: TMDBClient,
     trakt: TraktClient,
+    steam: SteamClient,
     youtube: YouTubeClient,
-    movie_id: int,
-    title: str,
-    year: int | None,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    media: Media,
     limit: int,
 ) -> tuple[list[Comment], list[str]]:
-    results = await asyncio.gather(
-        tmdb.reviews(movie_id, limit=limit),
-        trakt.comments_for_tmdb(movie_id, limit=limit),
-        youtube.comments_for_title(title, year, per_source=limit),
-        return_exceptions=True,
-    )
+    year = release_year(media.release_date)
+    web_research = research_web(http, settings, media)
+    if media.category == "game":
+        calls = (
+            steam.reviews(int(media.external_id), limit=limit),
+            youtube.comments_for_title(
+                media.title, year, category=media.category, per_source=limit
+            ),
+            web_research,
+        )
+    else:
+        calls = (
+            tmdb.reviews(media.category, int(media.external_id), limit=limit),
+            trakt.comments_for_tmdb(
+                int(media.external_id), media.category, limit=limit
+            ),
+            youtube.comments_for_title(
+                media.title, year, category=media.category, per_source=limit
+            ),
+            web_research,
+        )
+    results = await asyncio.gather(*calls, return_exceptions=True)
     comments: list[Comment] = []
     errors: list[str] = []
     for result in results:
@@ -129,6 +270,75 @@ async def _collect_comments(
     return comments, errors
 
 
+async def _resolve_similar(
+    tmdb: TMDBClient,
+    steam: SteamClient,
+    media: Media,
+    analysis: Analysis,
+    limit: int = 5,
+) -> list[SimilarMedia]:
+    liked = analysis.taste_guidance.if_you_liked[:limit]
+    similar: list[SimilarMedia] = []
+    seen = {media.external_id}
+
+    def add(item: Media, reason: str) -> None:
+        if item.external_id in seen or len(similar) >= limit:
+            return
+        seen.add(item.external_id)
+        similar.append(
+            SimilarMedia(
+                category=item.category,
+                source=item.source,
+                external_id=item.external_id,
+                title=item.title,
+                release_date=item.release_date,
+                image_url=item.image_url,
+                reason=reason,
+            )
+        )
+
+    if media.category == "game":
+        async def resolve_game(title: str) -> Media | None:
+            try:
+                found = await steam.search_games(
+                    title, limit=1, max_candidates=3
+                )
+            except (SteamError, httpx.HTTPError):
+                return None
+            return found[0] if found else None
+
+        resolved = await asyncio.gather(
+            *(resolve_game(item.title) for item in liked)
+        )
+        for suggestion, item in zip(liked, resolved, strict=True):
+            if item is not None:
+                add(item, suggestion.reason)
+        return similar
+
+    async def resolve_title(title: str) -> Media | None:
+        try:
+            found = await tmdb.search(media.category, title)
+        except (TMDBError, httpx.HTTPError):
+            return None
+        return found[0] if found else None
+
+    resolved = await asyncio.gather(*(resolve_title(item.title) for item in liked))
+    for suggestion, item in zip(liked, resolved, strict=True):
+        if item is not None:
+            add(item, suggestion.reason)
+
+    if len(similar) < limit:
+        try:
+            recommendations = await tmdb.recommendations(
+                media.category, int(media.external_id), limit=limit * 2
+            )
+        except (TMDBError, httpx.HTTPError):
+            recommendations = []
+        for item in recommendations:
+            add(item, "Benzer tür")
+    return similar
+
+
 @router.post("/analyses", response_model=AnalysisResponse)
 async def analyze(
     payload: AnalysisRequest,
@@ -136,6 +346,7 @@ async def analyze(
     session: AsyncSession = Depends(get_session),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     trakt: TraktClient = Depends(get_trakt_client),
+    steam: SteamClient = Depends(get_steam_client),
     youtube: YouTubeClient = Depends(get_youtube_client),
     http: httpx.AsyncClient = Depends(get_http_client),
     settings: Settings = Depends(get_settings),
@@ -152,10 +363,16 @@ async def analyze(
             detail=f"Çok fazla analiz isteği ({reason} limit). Lütfen daha sonra tekrar dene.",
         )
 
-    media = await get_media_item_by_tmdb_id(session, payload.tmdb_id)
-    if media is not None:
+    media_row = await get_media_item(
+        session, payload.category, payload.external_id
+    )
+    if media_row is not None:
         cached = await get_cached_analysis(
-            session, media.id, payload.language, PROMPT_VERSION, settings.gemini_model
+            session,
+            media_row.id,
+            payload.language,
+            PROMPT_VERSION,
+            settings.gemini_model,
         )
         if cached is not None:
             return AnalysisResponse(
@@ -167,13 +384,24 @@ async def analyze(
             )
 
     try:
-        movie = await tmdb.get_movie(payload.tmdb_id)
-    except TMDBError as exc:
+        if payload.category == "game":
+            media = await steam.get_game(int(payload.external_id))
+        else:
+            media = await tmdb.get(payload.category, int(payload.external_id))
+    except (TMDBError, SteamError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"Medya kaynağına ulaşılamadı: {exc}"
+        ) from exc
 
-    media = await get_or_create_media_item(session, movie)
+    media_row = await get_or_create_media_item(session, media)
     cached = await get_cached_analysis(
-        session, media.id, payload.language, PROMPT_VERSION, settings.gemini_model
+        session,
+        media_row.id,
+        payload.language,
+        PROMPT_VERSION,
+        settings.gemini_model,
     )
     if cached is not None:
         return AnalysisResponse(
@@ -198,10 +426,11 @@ async def analyze(
     comments, errors = await _collect_comments(
         tmdb,
         trakt,
+        steam,
         youtube,
-        movie.tmdb_id,
-        movie.title,
-        int(movie.release_date[:4]) if movie.release_date else None,
+        http,
+        settings,
+        media,
         settings.max_comments_per_source,
     )
     comments = dedupe_comments(comments)
@@ -219,7 +448,7 @@ async def analyze(
         analysis, usage = await summarize(
             http,
             settings,
-            movie,
+            media,
             comments,
             language="Turkish" if payload.language == "tr" else "English",
         )
@@ -237,10 +466,17 @@ async def analyze(
             [f"Kaynak hatası: {error[:160]}" for error in errors]
         )
 
+    try:
+        analysis.similar_media = await _resolve_similar(tmdb, steam, media, analysis)
+    except (TMDBError, SteamError, httpx.HTTPError) as exc:
+        analysis.data_quality.limitations.append(
+            f"Benzer içerik önerileri yüklenemedi: {str(exc)[:160]}"
+        )
+
     latency_ms = int((time.perf_counter() - started) * 1000)
     saved = await save_analysis(
         session,
-        media.id,
+        media_row.id,
         payload.language,
         analysis,
         model=settings.gemini_model,
@@ -306,31 +542,26 @@ async def list_analyses(
     ]
 
 
-@router.post("/feedback", response_model=FeedbackCount)
-async def vote_feedback(
-    payload: FeedbackRequest,
+@router.post("/analysis-feedback", response_model=AnalysisFeedbackCount)
+async def vote_analysis(
+    payload: AnalysisFeedbackRequest,
     session: AsyncSession = Depends(get_session),
-) -> FeedbackCount:
+) -> AnalysisFeedbackCount:
     row = await session.get(AnalysisRow, payload.analysis_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
-    source_urls = {source.get("url") for source in row.result_json.get("sources", [])}
-    if payload.source_url not in source_urls:
-        raise HTTPException(status_code=400, detail="Kaynak bu analize ait değil.")
 
     existing = await session.scalars(
-        select(SourceFeedback).where(
-            SourceFeedback.analysis_id == payload.analysis_id,
-            SourceFeedback.source_url == payload.source_url,
-            SourceFeedback.visitor_id == payload.visitor_id,
+        select(AnalysisFeedback).where(
+            AnalysisFeedback.analysis_id == payload.analysis_id,
+            AnalysisFeedback.visitor_id == payload.visitor_id,
         )
     )
     feedback = existing.first()
     if feedback is None:
         session.add(
-            SourceFeedback(
+            AnalysisFeedback(
                 analysis_id=payload.analysis_id,
-                source_url=payload.source_url,
                 visitor_id=payload.visitor_id,
                 vote=payload.vote,
             )
@@ -341,54 +572,49 @@ async def vote_feedback(
 
     up = await session.scalar(
         select(func.count())
-        .select_from(SourceFeedback)
+        .select_from(AnalysisFeedback)
         .where(
-            SourceFeedback.analysis_id == payload.analysis_id,
-            SourceFeedback.source_url == payload.source_url,
-            SourceFeedback.vote == "up",
+            AnalysisFeedback.analysis_id == payload.analysis_id,
+            AnalysisFeedback.vote == "up",
         )
     )
     down = await session.scalar(
         select(func.count())
-        .select_from(SourceFeedback)
+        .select_from(AnalysisFeedback)
         .where(
-            SourceFeedback.analysis_id == payload.analysis_id,
-            SourceFeedback.source_url == payload.source_url,
-            SourceFeedback.vote == "down",
+            AnalysisFeedback.analysis_id == payload.analysis_id,
+            AnalysisFeedback.vote == "down",
         )
     )
-    return FeedbackCount(
-        source_url=payload.source_url, up=int(up or 0), down=int(down or 0)
-    )
+    return AnalysisFeedbackCount(up=int(up or 0), down=int(down or 0))
 
 
-@router.get("/feedback/{analysis_id}", response_model=list[FeedbackCount])
-async def get_feedback(
+@router.get("/analysis-feedback/{analysis_id}", response_model=AnalysisFeedbackCount)
+async def get_analysis_feedback(
     analysis_id: UUID,
     session: AsyncSession = Depends(get_session),
-) -> list[FeedbackCount]:
+) -> AnalysisFeedbackCount:
     row = await session.get(AnalysisRow, analysis_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
-    rows = await session.execute(
-        select(SourceFeedback.source_url, SourceFeedback.vote, func.count())
-        .where(SourceFeedback.analysis_id == analysis_id)
-        .group_by(SourceFeedback.source_url, SourceFeedback.vote)
-    )
-    counts: dict[str, dict[str, int]] = {}
-    for source_url, vote, count in rows:
-        counts.setdefault(source_url, {"up": 0, "down": 0})[vote] = int(count)
-
-    source_urls = [source.get("url") for source in row.result_json.get("sources", [])]
-    return [
-        FeedbackCount(
-            source_url=source_url,
-            up=counts.get(source_url, {}).get("up", 0),
-            down=counts.get(source_url, {}).get("down", 0),
+    up = await session.scalar(
+        select(func.count())
+        .select_from(AnalysisFeedback)
+        .where(
+            AnalysisFeedback.analysis_id == analysis_id,
+            AnalysisFeedback.vote == "up",
         )
-        for source_url in source_urls
-    ]
+    )
+    down = await session.scalar(
+        select(func.count())
+        .select_from(AnalysisFeedback)
+        .where(
+            AnalysisFeedback.analysis_id == analysis_id,
+            AnalysisFeedback.vote == "down",
+        )
+    )
+    return AnalysisFeedbackCount(up=int(up or 0), down=int(down or 0))
 
 
 @router.get("/admin/usage")

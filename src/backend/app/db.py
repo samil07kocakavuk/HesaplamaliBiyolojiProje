@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -35,9 +36,21 @@ def _now() -> datetime:
 
 class MediaItem(Base):
     __tablename__ = "media_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "category",
+            "source",
+            "external_id",
+            name="uq_media_identity",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
-    tmdb_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+    tmdb_id: Mapped[int | None] = mapped_column(
+        Integer, unique=True, index=True, nullable=True
+    )
+    source: Mapped[str] = mapped_column(String(20), default="tmdb")
+    external_id: Mapped[str] = mapped_column(String(64))
     category: Mapped[str] = mapped_column(String(20), default="movie")
     title: Mapped[str] = mapped_column(String(300))
     original_title: Mapped[str] = mapped_column(String(300), default="")
@@ -83,9 +96,6 @@ class Analysis(Base):
     usage_events: Mapped[list["UsageEvent"]] = relationship(
         back_populates="analysis", cascade="all, delete-orphan", lazy="selectin"
     )
-    feedback: Mapped[list["SourceFeedback"]] = relationship(
-        back_populates="analysis", cascade="all, delete-orphan", lazy="selectin"
-    )
 
 
 class AnalysisSource(Base):
@@ -121,11 +131,11 @@ class UsageEvent(Base):
     analysis: Mapped[Analysis] = relationship(back_populates="usage_events")
 
 
-class SourceFeedback(Base):
-    __tablename__ = "source_feedback"
+class AnalysisFeedback(Base):
+    __tablename__ = "analysis_feedback"
     __table_args__ = (
         UniqueConstraint(
-            "analysis_id", "source_url", "visitor_id", name="uq_feedback_vote"
+            "analysis_id", "visitor_id", name="uq_analysis_feedback_vote"
         ),
     )
 
@@ -133,12 +143,11 @@ class SourceFeedback(Base):
     analysis_id: Mapped[UUID] = mapped_column(
         ForeignKey("analyses.id", ondelete="CASCADE"), index=True
     )
-    source_url: Mapped[str] = mapped_column(Text)
     visitor_id: Mapped[str] = mapped_column(String(64))
     vote: Mapped[str] = mapped_column(String(4))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
-    analysis: Mapped[Analysis] = relationship(back_populates="feedback")
+
 
 
 def normalize_database_url(url: str) -> str:
@@ -173,3 +182,51 @@ engine = _engine
 async def init_db(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
+
+        if engine.dialect.name == "postgresql":
+            await connection.execute(
+                text(
+                    "ALTER TABLE media_items "
+                    "ADD COLUMN IF NOT EXISTS category VARCHAR(20) NOT NULL DEFAULT 'movie'"
+                )
+            )
+            await connection.execute(
+                text(
+                    "ALTER TABLE media_items "
+                    "ADD COLUMN IF NOT EXISTS source VARCHAR(20) NOT NULL DEFAULT 'tmdb'"
+                )
+            )
+            await connection.execute(
+                text(
+                    "ALTER TABLE media_items "
+                    "ADD COLUMN IF NOT EXISTS external_id VARCHAR(64)"
+                )
+            )
+            await connection.execute(
+                text(
+                    "UPDATE media_items "
+                    "SET external_id = COALESCE(tmdb_id::text, id::text) "
+                    "WHERE external_id IS NULL"
+                )
+            )
+            await connection.execute(
+                text("ALTER TABLE media_items ALTER COLUMN external_id SET NOT NULL")
+            )
+            await connection.execute(
+                text("ALTER TABLE media_items ALTER COLUMN tmdb_id DROP NOT NULL")
+            )
+            await connection.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_media_identity "
+                    "ON media_items (category, source, external_id)"
+                )
+            )
+        elif engine.dialect.name == "sqlite":
+            columns = await connection.execute(text("PRAGMA table_info(media_items)"))
+            names = {row[1] for row in columns}
+            if "external_id" not in names:
+                raise RuntimeError(
+                    "Eski SQLite şeması tespit edildi. Yerel dev.db dosyasını silip "
+                    "scripts/init_db.py komutunu yeniden çalıştırın; üretim PostgreSQL "
+                    "şeması otomatik güncellenir."
+                )
