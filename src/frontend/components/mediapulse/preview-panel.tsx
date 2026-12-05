@@ -298,7 +298,7 @@ export function PreviewPanel({
                           className="max-h-12 w-auto max-w-[230px] object-contain drop-shadow-[0_3px_12px_rgba(0,0,0,0.85)]"
                         />
                       ) : (
-                        <h2 className="font-display text-xl font-extrabold tracking-tight text-white drop-shadow-md">
+                        <h2 className="font-display text-xl font-extrabold tracking-tight text-[#ededeb] drop-shadow-md">
                           {preview?.media.title || selected.title}
                         </h2>
                       )}
@@ -314,7 +314,7 @@ export function PreviewPanel({
                           preview?.score !== undefined && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono font-semibold text-white tabular-nums">
+                              <span className="font-mono font-semibold text-[#ededeb] tabular-nums">
                                 ★ {preview.score}
                               </span>
                             </>
