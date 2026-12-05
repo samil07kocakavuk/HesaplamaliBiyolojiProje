@@ -1,294 +1,398 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
+import { ArrowLeft, ChevronDown, Loader2, X } from "lucide-react";
 
-type Category = "movie" | "series" | "game";
-
-type Media = {
-  category: Category;
-  source: "tmdb" | "steam";
-  external_id: string;
-  title: string;
-  release_date: string;
-  image_url: string;
-};
-
-type CatalogPage = {
-  category: Category;
-  items: Media[];
-  next_offset: number;
-  has_more: boolean;
-};
-
-type Aspect = {
-  topic: string;
-  summary: string;
-  source_urls: string[];
-};
-
-type SentimentBreakdown = {
-  positive: number;
-  neutral: number;
-  negative: number;
-  total: number;
-  coverage: number;
-};
-
-type SpoilerSection = {
-  summary: string;
-  details: string[];
-};
-
-type SimilarTitle = {
-  title: string;
-  reason: string;
-};
-
-type TasteGuidance = {
-  if_you_liked: SimilarTitle[];
-  if_you_disliked: SimilarTitle[];
-};
-
-type RewatchDetail = {
-  title: string;
-  detail: string;
-  source_urls: string[];
-  basis: "comments" | "general";
-};
-
-type SimilarMedia = Media & {
-  reason: string;
-};
-
-type MediaFacts = {
-  genres: string[];
-  age_rating: string;
-  age_reasons: string[];
-  runtime_minutes?: number | null;
-  seasons?: number | null;
-  episodes?: number | null;
-  streaming_services: string[];
-  hltb_main_hours?: number | null;
-  hltb_extra_hours?: number | null;
-  hltb_completionist_hours?: number | null;
-};
-
-type AnalysisResult = {
-  overall_sentiment: "positive" | "mixed" | "negative" | "insufficient";
-  verdict: "watch" | "maybe" | "skip";
-  verdict_reason: string;
-  audience_consensus: string;
-  spoiler_free_summary: string;
-  spoiler_section: SpoilerSection;
-  sentiment_breakdown: SentimentBreakdown;
-  who_should_watch: string[];
-  who_should_skip: string[];
-  taste_guidance?: TasteGuidance;
-  facts?: MediaFacts;
-  similar_media?: SimilarMedia[];
-  rewatch_details?: RewatchDetail[];
-  praised_aspects: Aspect[];
-  criticized_aspects: Aspect[];
-  data_quality: { sufficient: boolean; limitations: string[] };
-};
-
-type AnalysisResponse = {
-  analysis_id: string;
-  cached: boolean;
-  latency_ms: number;
-  result: AnalysisResult;
-};
+import { ErrorStateCard } from "@/components/mediapulse/error-state";
+import { FilterSidebar } from "@/components/mediapulse/filter-sidebar";
+import { MediaCard } from "@/components/mediapulse/media-card";
+import { MediaShelf } from "@/components/mediapulse/media-shelf";
+import { PreviewPanel } from "@/components/mediapulse/preview-panel";
+import { SiteFooter } from "@/components/mediapulse/site-footer";
+import { TopBar } from "@/components/mediapulse/top-bar";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { COUNTRY_CATALOG, UI_TEXT, awardFullLabel, genreLabel } from "@/lib/i18n";
+import {
+  DEFAULT_FILTERS,
+  PROVIDER_FILTER_ITEMS,
+  getProvidersForRegion,
+  type AnalysisResponse,
+  type CatalogPage,
+  type Category,
+  type FilterState,
+  type Media,
+  type PersonCredit,
+  type PreviewResponse,
+  type RegionCode,
+  type Shelf,
+  type ShelvesResponse,
+  type SuggestPerson,
+  type SupportedLanguage,
+} from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-const sentimentLabels: Record<AnalysisResult["overall_sentiment"], string> = {
-  positive: "Olumlu",
-  mixed: "Karışık",
-  negative: "Olumsuz",
-  insufficient: "Yetersiz veri",
-};
-
-const categoryLabels: Record<Category, string> = {
-  movie: "Film",
-  series: "Dizi",
-  game: "Oyun",
-};
-
-const searchPlaceholders: Record<Category, string> = {
-  movie: "Örn. Dune: Part Two",
-  series: "Örn. Breaking Bad",
-  game: "Örn. ELDEN RING",
-};
-
-const CATALOG_PAGE_SIZE = 30;
-
 export default function HomePage() {
-  const [query, setQuery] = useState("");
-  const [year, setYear] = useState("");
   const [category, setCategory] = useState<Category>("movie");
-  const [mediaItems, setMediaItems] = useState<Media[]>([]);
+  const [language, setLanguage] = useState<SupportedLanguage>("tr");
+  const [region, setRegion] = useState<RegionCode>("TR");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [pageSize, setPageSize] = useState<number>(24);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // Curated Shelves
+  const [shelves, setShelves] = useState<Shelf[]>([]);
+  const [shelvesLoading, setShelvesLoading] = useState(true);
+  const [shelvesError, setShelvesError] = useState<string | null>(null);
+
+  // Paginated Discover Grid
+  const [activeShelfGrid, setActiveShelfGrid] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [gridItems, setGridItems] = useState<Media[]>([]);
+  const [gridOffset, setGridOffset] = useState(0);
+  const [gridHasMore, setGridHasMore] = useState(false);
+  const [gridLoading, setGridLoading] = useState(false);
+  const [gridMoreLoading, setGridMoreLoading] = useState(false);
+  const [gridError, setGridError] = useState<string | null>(null);
+
+  // Selection, Floating Preview & Auto-Analyzing Leftward Expansion
   const [selected, setSelected] = useState<Media | null>(null);
-  const [language, setLanguage] = useState<"tr" | "en">("tr");
+  const [originShelf, setOriginShelf] = useState<{
+    title: string;
+    items: Media[];
+  } | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [loading, setLoading] = useState<"search" | "analyze" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [showSpoilers, setShowSpoilers] = useState(false);
   const [analysisFeedback, setAnalysisFeedback] = useState({ up: 0, down: 0 });
   const [analysisVote, setAnalysisVote] = useState<"up" | "down" | null>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  const catalogRequestId = useRef(0);
-  const [catalogItems, setCatalogItems] = useState<Media[]>([]);
-  const [catalogHasMore, setCatalogHasMore] = useState(true);
-  const [catalogOffset, setCatalogOffset] = useState(0);
-  const [catalogLoading, setCatalogLoading] = useState(true);
-  const [catalogMoreLoading, setCatalogMoreLoading] = useState(false);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
 
-  async function loadCatalogPage(offset: number, append: boolean) {
-    const requestId = ++catalogRequestId.current;
-    if (append) setCatalogMoreLoading(true);
-    else setCatalogLoading(true);
-    setCatalogError(null);
+  // Rubber-band overscroll state ONLY on posters container (Footer stays rock-solid!)
+  const centerScrollRef = useRef<HTMLDivElement>(null);
+  const [overscrollStretch, setOverscrollStretch] = useState(0);
+  const stretchResetTimer = useRef<number | null>(null);
+
+  const discoverReqId = useRef(0);
+  const shelvesReqId = useRef(0);
+  const previewReqId = useRef(0);
+  const analysisReqId = useRef(0);
+  const analysisAbortRef = useRef<AbortController | null>(null);
+  const [shelvesReloadTick, setShelvesReloadTick] = useState(0);
+  const [previewReloadTick, setPreviewReloadTick] = useState(0);
+
+  const t = UI_TEXT[language];
+
+  // Sync theme class on <html> & persisted region
+  useEffect(() => {
+    const saved = localStorage.getItem("mediapulse_theme");
+    if (saved === "light" || saved === "dark") {
+      setTheme(saved);
+      document.documentElement.classList.toggle("dark", saved === "dark");
+    }
+    const savedRegion = localStorage.getItem("mediapulse_region");
+    if (
+      savedRegion &&
+      COUNTRY_CATALOG.some((item) => item.code === savedRegion)
+    ) {
+      setRegion(savedRegion as RegionCode);
+    }
+  }, []);
+
+  function handleRegionChange(next: RegionCode) {
+    setRegion(next);
+    localStorage.setItem("mediapulse_region", next);
+    if (filters.provider) {
+      const validIds = new Set(getProvidersForRegion(next).map((p) => p.id));
+      if (!validIds.has(filters.provider)) {
+        setFilters((prev) => ({ ...prev, provider: "" }));
+      }
+    }
+  }
+
+  function toggleTheme(event?: React.MouseEvent<HTMLButtonElement>) {
+    const next = theme === "dark" ? "light" : "dark";
+    const root = document.documentElement;
+    root.classList.add("theme-transitioning");
+    window.setTimeout(() => {
+      root.classList.remove("theme-transitioning");
+    }, 480);
+
+    const applySwitch = () => {
+      flushSync(() => {
+        setTheme(next);
+      });
+      localStorage.setItem("mediapulse_theme", next);
+      root.classList.toggle("dark", next === "dark");
+    };
+
+    const docWithVT = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    if (docWithVT.startViewTransition && !prefersReduced && event) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      );
+      const transition = docWithVT.startViewTransition(applySwitch);
+      transition.ready
+        .then(() => {
+          root.animate(
+            {
+              clipPath: [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${endRadius}px at ${x}px ${y}px)`,
+              ],
+            },
+            {
+              duration: 500,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)",
+            },
+          );
+        })
+        .catch(() => {});
+    } else {
+      applySwitch();
+    }
+  }
+
+  // Sync <html lang> and dir (Arabic supports natural reading while preserving 3-pane geometry)
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  // Rubber-band overscroll physics on posters container when wheel pushes past bottom
+  useEffect(() => {
+    const scroller = centerScrollRef.current;
+    if (!scroller) return;
+
+    function onWheel(event: WheelEvent) {
+      if (!scroller) return;
+      const atBottom =
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      if (atBottom && event.deltaY > 0) {
+        setOverscrollStretch((prev) =>
+          Math.min(28, prev + event.deltaY * 0.14),
+        );
+        if (stretchResetTimer.current) {
+          window.clearTimeout(stretchResetTimer.current);
+        }
+        stretchResetTimer.current = window.setTimeout(() => {
+          setOverscrollStretch(0);
+        }, 160);
+      } else if (overscrollStretch !== 0 && event.deltaY < 0) {
+        setOverscrollStretch(0);
+      }
+    }
+
+    scroller.addEventListener("wheel", onWheel, { passive: true });
+    return () => scroller.removeEventListener("wheel", onWheel);
+  }, [overscrollStretch]);
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.genre) count += filters.genre.split(",").filter(Boolean).length;
+    if (filters.award) count += 1;
+    if (filters.personId) count += 1;
+    if (filters.studio) count += 1;
+    if (filters.yearFrom || filters.yearTo) count += 1;
+    if (filters.sortBy) count += 1;
+    if (filters.provider) count += 1;
+    if (filters.minRating) count += 1;
+    return count;
+  }, [filters]);
+
+  const isGridMode =
+    Boolean(submittedQuery) || activeFilterCount > 0 || Boolean(activeShelfGrid);
+
+  // Load Curated Region- & Language-Aware Shelves
+  useEffect(() => {
+    if (isGridMode) return;
+    const reqId = ++shelvesReqId.current;
+    setShelvesLoading(true);
+    setShelvesError(null);
+
+    (async () => {
+      try {
+        const params = new URLSearchParams({
+          category,
+          language,
+          region,
+        });
+        const res = await fetch(`${API_URL}/api/shelves?${params}`);
+        const data = (await res.json()) as ShelvesResponse & { detail?: string };
+        if (!res.ok) {
+          throw new Error(data.detail ?? "Raflar yüklenemedi.");
+        }
+        if (reqId !== shelvesReqId.current) return;
+        setShelves(data.shelves ?? []);
+      } catch (err) {
+        if (reqId === shelvesReqId.current) {
+          setShelvesError(
+            err instanceof Error ? err.message : "Raflar yüklenemedi.",
+          );
+        }
+      } finally {
+        if (reqId === shelvesReqId.current) {
+          setShelvesLoading(false);
+        }
+      }
+    })();
+  }, [category, language, region, isGridMode, shelvesReloadTick]);
+
+  async function fetchDiscoverPage(offset: number, append: boolean) {
+    const reqId = ++discoverReqId.current;
+    if (append) setGridMoreLoading(true);
+    else setGridLoading(true);
+    setGridError(null);
+
     try {
       const params = new URLSearchParams({
         category,
+        language,
+        region,
         offset: String(offset),
-        limit: String(CATALOG_PAGE_SIZE),
+        limit: String(pageSize),
+        sort_by: filters.sortBy || "popularity",
       });
-      const response = await fetch(`${API_URL}/api/catalog?${params}`);
-      const raw = await response.text();
-      let data: CatalogPage;
-      try {
-        data = JSON.parse(raw) as CatalogPage;
-      } catch {
-        throw new Error("Katalog sunucusu geçerli bir yanıt vermedi.");
+      if (submittedQuery) params.set("q", submittedQuery);
+      if (activeShelfGrid?.id) params.set("shelf", activeShelfGrid.id);
+      if (filters.genre) params.set("genre", filters.genre);
+      if (filters.award) params.set("award", filters.award);
+      if (filters.personId) params.set("person_id", filters.personId);
+      if (filters.studio) params.set("studio", filters.studio);
+      if (filters.yearFrom) params.set("year_from", filters.yearFrom);
+      if (filters.yearTo) params.set("year_to", filters.yearTo);
+      if (filters.provider && category !== "game") {
+        params.set("provider", filters.provider);
       }
-      if (!response.ok) {
-        throw new Error(
-          (data as unknown as { detail?: string }).detail ??
-            "Katalog yüklenemedi.",
-        );
+      if (filters.minRating) params.set("min_rating", filters.minRating);
+
+      const res = await fetch(`${API_URL}/api/discover?${params}`);
+      const data = (await res.json()) as CatalogPage & { detail?: string };
+      if (!res.ok) {
+        throw new Error(data.detail ?? "Sonuçlar yüklenemedi.");
       }
-      if (requestId !== catalogRequestId.current) return;
-      setCatalogItems((current) =>
-        append ? [...current, ...data.items] : data.items,
-      );
-      setCatalogOffset(data.next_offset);
-      setCatalogHasMore(data.has_more);
-    } catch (loadError) {
-      if (requestId === catalogRequestId.current) {
-        setCatalogError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Katalog yüklenemedi.",
+      if (reqId !== discoverReqId.current) return;
+      setGridItems((prev) => (append ? [...prev, ...data.items] : data.items));
+      setGridOffset(data.next_offset);
+      setGridHasMore(data.has_more);
+    } catch (err) {
+      if (reqId === discoverReqId.current) {
+        setGridError(
+          err instanceof Error ? err.message : "Sonuçlar yüklenemedi.",
         );
       }
     } finally {
-      if (requestId === catalogRequestId.current) {
-        if (append) setCatalogMoreLoading(false);
-        else setCatalogLoading(false);
+      if (reqId === discoverReqId.current) {
+        if (append) setGridMoreLoading(false);
+        else setGridLoading(false);
+        setLoading((cur) => (cur === "search" ? null : cur));
       }
     }
   }
 
-  async function loadMoreCatalog() {
-    if (!catalogHasMore || catalogLoading || catalogMoreLoading) return;
-    await loadCatalogPage(catalogOffset, true);
-  }
-
   useEffect(() => {
-    setCatalogItems([]);
-    setCatalogOffset(0);
-    setCatalogHasMore(true);
-    setCatalogLoading(true);
-    setCatalogMoreLoading(false);
-    void loadCatalogPage(0, false);
-    // Category is the pagination key; the function is intentionally recreated.
+    if (!isGridMode) return;
+    setGridItems([]);
+    setGridOffset(0);
+    setGridHasMore(false);
+    void fetchDiscoverPage(0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category]);
+  }, [
+    isGridMode,
+    category,
+    language,
+    region,
+    submittedQuery,
+    activeShelfGrid?.id,
+    filters.genre,
+    filters.award,
+    filters.personId,
+    filters.studio,
+    filters.yearFrom,
+    filters.yearTo,
+    filters.sortBy,
+    filters.provider,
+    filters.minRating,
+    pageSize,
+  ]);
 
+  // Load Rich Option-A Preview whenever selected item, language, or region changes
   useEffect(() => {
-    if (analysis) {
-      document
-        .getElementById("analysis-result")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [analysis]);
+    if (!selected) return;
+    const reqId = ++previewReqId.current;
+    setPreviewLoading(true);
 
-  useEffect(() => {
-    if (error) {
-      document
-        .getElementById("error-card")
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [error]);
-
-  function changeCategory(next: Category) {
-    setCategory(next);
-    setQuery("");
-    setYear("");
-    setMediaItems([]);
-    setSelected(null);
-    setAnalysis(null);
-    setError(null);
-    setShowSpoilers(false);
-    setAnalysisFeedback({ up: 0, down: 0 });
-    setAnalysisVote(null);
-  }
-
-  function clearSearch() {
-    setQuery("");
-    setYear("");
-    setMediaItems([]);
-    setSelected(null);
-    setAnalysis(null);
-    setError(null);
-    setShowSpoilers(false);
-    setAnalysisFeedback({ up: 0, down: 0 });
-    setAnalysisVote(null);
-  }
-
-  async function searchMedia(event: React.FormEvent) {
-    event.preventDefault();
-    if (!query.trim()) return;
-    setLoading("search");
-    setError(null);
-    setAnalysis(null);
-    setSelected(null);
-    setMediaItems([]);
-    setShowSpoilers(false);
-    setAnalysisFeedback({ up: 0, down: 0 });
-    setAnalysisVote(null);
-
-    try {
-      const params = new URLSearchParams({ category, q: query.trim() });
-      if (year.trim() && category !== "game") params.set("year", year.trim());
-      const response = await fetch(`${API_URL}/api/search?${params}`);
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          data.detail ?? `${categoryLabels[category]} araması başarısız oldu.`,
+    (async () => {
+      try {
+        const params = new URLSearchParams({ language, region });
+        const res = await fetch(
+          `${API_URL}/api/preview/${selected.category}/${selected.external_id}?${params}`,
         );
+        if (!res.ok) return;
+        const data = (await res.json()) as PreviewResponse;
+        if (reqId !== previewReqId.current) return;
+        setPreview(data);
+        if (data.cached_analysis) {
+          setAnalysis(data.cached_analysis);
+          void loadAnalysisFeedback(data.cached_analysis.analysis_id);
+        }
+      } catch {
+        // Preview enrichment is optional
+      } finally {
+        if (reqId === previewReqId.current) {
+          setPreviewLoading(false);
+        }
       }
-      setMediaItems(data);
-      if (data.length === 0) {
-        setError(
-          `${categoryLabels[category]} bulunamadı. Adı veya yılı değiştirip tekrar dene.`,
-        );
-      }
-    } catch (searchError) {
-      setError(searchError instanceof Error ? searchError.message : "Bilinmeyen hata.");
-    } finally {
-      setLoading(null);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    selected?.category,
+    selected?.external_id,
+    language,
+    region,
+    previewReloadTick,
+  ]);
+
+  function cancelAnalysis() {
+    analysisReqId.current += 1;
+    if (analysisAbortRef.current) {
+      analysisAbortRef.current.abort();
+      analysisAbortRef.current = null;
     }
+    setLoading((cur) => (cur === "analyze" ? null : cur));
   }
 
-  async function analyzeMedia(target: Media | null = selected) {
+  async function runAnalysis(target: Media | null = selected) {
     if (!target) return;
-    setSelected(target);
+    cancelAnalysis();
+    const reqId = ++analysisReqId.current;
+    const controller = new AbortController();
+    analysisAbortRef.current = controller;
+
     setLoading("analyze");
     setError(null);
-    setAnalysis(null);
     setShowSpoilers(false);
     setAnalysisFeedback({ up: 0, down: 0 });
     setAnalysisVote(null);
@@ -297,6 +401,7 @@ export default function HomePage() {
       const response = await fetch(`${API_URL}/api/analyses`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           category: target.category,
           external_id: target.external_id,
@@ -304,6 +409,7 @@ export default function HomePage() {
         }),
       });
       const data = await response.json();
+      if (reqId !== analysisReqId.current) return;
       if (!response.ok) {
         const detail = data.detail;
         if (typeof detail === "string") throw new Error(detail);
@@ -314,41 +420,173 @@ export default function HomePage() {
         }
         throw new Error("Analiz başarısız oldu.");
       }
-      setAnalysis(data);
+      setAnalysis(data as AnalysisResponse);
       await loadAnalysisFeedback(data.analysis_id);
-    } catch (analysisError) {
-      setError(
-        analysisError instanceof Error ? analysisError.message : "Bilinmeyen hata.",
-      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      if (reqId === analysisReqId.current) {
+        setError(err instanceof Error ? err.message : "Analiz başarısız oldu.");
+      }
     } finally {
-      setLoading(null);
+      if (reqId === analysisReqId.current) {
+        analysisAbortRef.current = null;
+        setLoading((cur) => (cur === "analyze" ? null : cur));
+      }
     }
   }
 
-  async function chooseMedia(target: Media) {
-    if (loading !== null) return;
-    setSelected(target);
+  function handleToggleExpand() {
+    setIsExpanded((prev) => {
+      const next = !prev;
+      if (next && selected && !analysis && loading !== "analyze") {
+        void runAnalysis(selected);
+      }
+      return next;
+    });
+  }
+
+  function selectMediaItem(
+    item: Media,
+    sourceShelf?: { title: string; items: Media[] },
+  ) {
+    if (sourceShelf && sourceShelf.items.length > 0) {
+      setOriginShelf(sourceShelf);
+    }
+    // Clicking the already-selected card keeps its preview & analysis intact!
+    if (
+      selected &&
+      selected.category === item.category &&
+      selected.external_id === item.external_id
+    ) {
+      if (!preview && !previewLoading) {
+        setPreviewReloadTick((v) => v + 1);
+      }
+      return;
+    }
+
+    cancelAnalysis();
+    setSelected({ ...item });
+    setPreview(null);
     setAnalysis(null);
     setError(null);
     setShowSpoilers(false);
     setAnalysisFeedback({ up: 0, down: 0 });
     setAnalysisVote(null);
-    requestAnimationFrame(() => {
-      document
-        .getElementById("selected-media")
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
-    await analyzeMedia(target);
+    if (isExpanded) {
+      void runAnalysis(item);
+    }
+  }
+
+  function changeCategory(next: Category) {
+    if (next === category) return;
+    cancelAnalysis();
+    setCategory(next);
+    setQuery("");
+    setSubmittedQuery("");
+    setFilters(DEFAULT_FILTERS);
+    setActiveShelfGrid(null);
+    setSelected(null);
+    setOriginShelf(null);
+    setIsExpanded(false);
+    setPreview(null);
+    setAnalysis(null);
+    setError(null);
+  }
+
+  function updateFilters(patch: Partial<FilterState>) {
+    setFilters((prev) => ({ ...prev, ...patch }));
+  }
+
+  function resetFilters() {
+    setFilters(DEFAULT_FILTERS);
+    setActiveShelfGrid(null);
+  }
+
+  function resetAll() {
+    cancelAnalysis();
+    setQuery("");
+    setSubmittedQuery("");
+    setFilters(DEFAULT_FILTERS);
+    setActiveShelfGrid(null);
+    setSelected(null);
+    setOriginShelf(null);
+    setIsExpanded(false);
+    setPreview(null);
+    setAnalysis(null);
+    setError(null);
+  }
+
+  function handleSearchSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    setLoading("search");
+    setActiveShelfGrid(null);
+    setFilters((prev) => ({
+      ...prev,
+      personId: "",
+      personName: "",
+      studio: "",
+    }));
+    setSubmittedQuery(trimmed);
+  }
+
+  function clearSearch() {
+    setQuery("");
+    setSubmittedQuery("");
+  }
+
+  function handleSelectPerson(person: SuggestPerson | PersonCredit) {
+    setQuery("");
+    setSubmittedQuery("");
+    setActiveShelfGrid(null);
+    setIsExpanded(false);
+    setSelected(null);
+    setFilters((prev) => ({
+      ...prev,
+      personId: person.id,
+      personName: person.name,
+      studio: "",
+    }));
+  }
+
+  function handleSelectStudio(studio: string) {
+    setQuery("");
+    setSubmittedQuery("");
+    setActiveShelfGrid(null);
+    setIsExpanded(false);
+    setSelected(null);
+    setCategory("game");
+    setFilters((prev) => ({
+      ...prev,
+      studio,
+      personId: "",
+      personName: "",
+    }));
+  }
+
+  function closePreview() {
+    cancelAnalysis();
+    setSelected(null);
+    setIsExpanded(false);
+    setPreview(null);
+    setAnalysis(null);
+    setError(null);
+    setShowSpoilers(false);
   }
 
   async function loadAnalysisFeedback(analysisId: string) {
     try {
-      const response = await fetch(`${API_URL}/api/analysis-feedback/${analysisId}`);
+      const response = await fetch(
+        `${API_URL}/api/analysis-feedback/${analysisId}`,
+      );
       if (!response.ok) return;
       const data: { up: number; down: number } = await response.json();
       setAnalysisFeedback(data);
     } catch {
-      // Feedback is optional; the analysis remains usable without it.
+      // Optional
     }
   }
 
@@ -378,643 +616,617 @@ export default function HomePage() {
       setAnalysisFeedback(data);
       setAnalysisVote(value);
     } catch {
-      // Voting is optional; ignore network failures.
+      // Optional
     }
   }
 
-  const breakdown = analysis?.result.sentiment_breakdown;
-  const labeled = breakdown ? breakdown.positive + breakdown.neutral + breakdown.negative : 0;
-  const percent = (value: number) => (labeled ? Math.round((value / labeled) * 100) : 0);
-  const selectedCategory = selected?.category ?? "movie";
-  const actionVerb = selectedCategory === "game" ? "oynanır" : "izlenir";
-  const actionVerbNegative = selectedCategory === "game" ? "oynanmaz" : "izlenmez";
-  const personalAction = selectedCategory === "game" ? "oyna" : "izle";
-  const personalActionNegative = selectedCategory === "game" ? "oynama" : "izleme";
-  const personalActionDative = selectedCategory === "game" ? "oynamaya" : "izlemeye";
-  const contentAccusative =
-    selectedCategory === "game"
-      ? "oyunu"
-      : selectedCategory === "series"
-        ? "diziyi"
-        : "filmi";
-  const tasteLiked = analysis?.result.taste_guidance?.if_you_liked ?? [];
-  const tasteDisliked = analysis?.result.taste_guidance?.if_you_disliked ?? [];
-  const similarMedia = analysis?.result.similar_media ?? [];
-  const facts = analysis?.result.facts;
-  const rewatchDetails = analysis?.result.rewatch_details ?? [];
-  const isSearching = mediaItems.length > 0;
-  const visibleItems = isSearching ? mediaItems : catalogItems;
-  const hasMore = !isSearching && catalogHasMore;
-  const verdictHeadline =
-    analysis?.result.overall_sentiment === "insufficient"
-      ? "Bu içerik için topluluk yorumu henüz yeterli değil."
-      : analysis?.result.verdict === "watch"
-        ? `Topluluğun büyük kısmı bu ${contentAccusative} ${personalActionDative} değer buluyor.`
-        : analysis?.result.verdict === "skip"
-          ? `Topluluğun büyük kısmı bu ${contentAccusative} ${personalActionDative} değer bulmuyor.`
-          : analysis?.result.verdict === "maybe"
-            ? `Topluluk bu ${contentAccusative} ${personalActionDative} değer bulmakta ikiye bölünmüş.`
-            : "";
-
-  useEffect(() => {
-    if (!hasMore || catalogLoading || catalogMoreLoading || !loadMoreRef.current) {
-      return;
+  const activeChips = useMemo(() => {
+    const chips: { key: string; label: string; onRemove: () => void }[] = [];
+    if (submittedQuery) {
+      chips.push({
+        key: "q",
+        label: `“${submittedQuery}”`,
+        onRemove: clearSearch,
+      });
     }
-    const node = loadMoreRef.current;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) void loadMoreCatalog();
-      },
-      { rootMargin: "320px 0px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-    // loadMoreCatalog follows the current category/offset state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasMore, catalogLoading, catalogMoreLoading, isSearching, catalogOffset]);
+    if (activeShelfGrid) {
+      chips.push({
+        key: "shelf",
+        label: activeShelfGrid.title,
+        onRemove: () => setActiveShelfGrid(null),
+      });
+    }
+    if (filters.personId && filters.personName) {
+      chips.push({
+        key: "person",
+        label: filters.personName,
+        onRemove: () => updateFilters({ personId: "", personName: "" }),
+      });
+    }
+    if (filters.studio) {
+      chips.push({
+        key: "studio",
+        label: filters.studio,
+        onRemove: () => updateFilters({ studio: "" }),
+      });
+    }
+    if (filters.sortBy) {
+      chips.push({
+        key: "sort",
+        label: t.sortOptions[filters.sortBy],
+        onRemove: () => updateFilters({ sortBy: "" }),
+      });
+    }
+    if (filters.award) {
+      chips.push({
+        key: "award",
+        label: awardFullLabel(category, filters.award, language),
+        onRemove: () => updateFilters({ award: "" }),
+      });
+    }
+    if (filters.genre) {
+      const ids = filters.genre.split(",").filter(Boolean);
+      for (const id of ids) {
+        chips.push({
+          key: `genre-${id}`,
+          label: genreLabel(id, language),
+          onRemove: () =>
+            updateFilters({
+              genre: ids.filter((x) => x !== id).join(","),
+            }),
+        });
+      }
+    }
+    if (filters.yearFrom || filters.yearTo) {
+      chips.push({
+        key: "year",
+        label: `${filters.yearFrom || "…"}–${filters.yearTo || "…"}`,
+        onRemove: () => updateFilters({ yearFrom: "", yearTo: "" }),
+      });
+    }
+    if (filters.minRating) {
+      chips.push({
+        key: "rating",
+        label: `★ ${filters.minRating}+`,
+        onRemove: () => updateFilters({ minRating: "" }),
+      });
+    }
+    if (filters.provider) {
+      const prov = PROVIDER_FILTER_ITEMS.find((p) => p.id === filters.provider);
+      chips.push({
+        key: "provider",
+        label: prov?.name ?? "Platform",
+        onRemove: () => updateFilters({ provider: "" }),
+      });
+    }
+    return chips;
+  }, [submittedQuery, activeShelfGrid, filters, category, language]);
+
+  const verticalRailItems =
+    originShelf?.items && originShelf.items.length > 0
+      ? originShelf.items
+      : isGridMode
+        ? gridItems
+        : (shelves[0]?.items ?? []);
+
+  const verticalRailTitle =
+    originShelf?.title ??
+    activeShelfGrid?.title ??
+    filters.personName ??
+    (submittedQuery ? `“${submittedQuery}”` : t.categories[category]);
 
   return (
-    <main className="shell">
-      <header className="hero">
-        <div className="brand">
-          <span className="brand-mark">MP</span>
-          <span>MediaPulse</span>
-        </div>
-        <div className="hero-grid">
-          <div className="hero-copy">
-            <p className="hero-kicker">KAMUSAL YORUM ARŞİVİ · 01</p>
-            <h1>
-              Puanı değil,
-              <br />
-              <em>insanların ne düşündüğünü</em> gör.
-            </h1>
-            <p className="lede">
-              Film, dizi ve oyunlar hakkındaki gerçek izleyici ve oyuncu
-              yorumlarını toplar ve özetler.
-            </p>
-          </div>
-        </div>
-      </header>
+    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh lg:overflow-hidden">
+      <TopBar
+        category={category}
+        query={query}
+        loading={loading === "search" ? "search" : null}
+        hasActiveQuery={Boolean(submittedQuery)}
+        activeFilterCount={activeFilterCount}
+        language={language}
+        theme={theme}
+        mobileFiltersOpen={mobileFiltersOpen}
+        onToggleMobileFilters={() => setMobileFiltersOpen((v) => !v)}
+        onQueryChange={setQuery}
+        onSearchSubmit={handleSearchSubmit}
+        onClearSearch={clearSearch}
+        onSelectSuggestedMedia={(item) => selectMediaItem(item)}
+        onSelectSuggestedPerson={handleSelectPerson}
+        onSelectSuggestedStudio={handleSelectStudio}
+        onLanguageChange={setLanguage}
+        onToggleTheme={toggleTheme}
+        onResetAll={resetAll}
+      />
 
-      <nav className="category-switch" role="tablist" aria-label="Kategori seç">
-        {(["movie", "series", "game"] as Category[]).map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={category === item}
-            className={category === item ? "active" : ""}
-            onClick={() => changeCategory(item)}
-            disabled={loading !== null}
-          >
-            <span>{categoryLabels[item]}</span>
-          </button>
-        ))}
-      </nav>
+      {mobileFiltersOpen && (
+        <div className="border-b border-border bg-card lg:hidden">
+          <FilterSidebar
+            category={category}
+            language={language}
+            region={region}
+            filters={filters}
+            pageSize={pageSize}
+            activeFilterCount={activeFilterCount}
+            disabled={false}
+            onCategoryChange={changeCategory}
+            onFiltersChange={updateFilters}
+            onPageSizeChange={setPageSize}
+            onResetFilters={resetFilters}
+          />
+        </div>
+      )}
 
-      <section className="search-card">
-        <form onSubmit={searchMedia} className="search-form">
-          <div className="field grow">
-            <label htmlFor="media-search">{categoryLabels[category]} adı</label>
-            <div className="search-box">
-              <svg
-                className="search-icon"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <circle cx="10.5" cy="10.5" r="6.5" />
-                <path d="m16 16 4.5 4.5" />
-              </svg>
-              <input
-                id="media-search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={searchPlaceholders[category]}
-                autoComplete="off"
-              />
-              <button
-                type="submit"
-                className="search-submit"
-                disabled={loading !== null}
-              >
-                {loading === "search" && <span className="spinner-inline" />}
-                {loading === "search" ? "Aranıyor" : "Ara"}
-              </button>
-            </div>
-          </div>
-          <label className="field year">
-            <span>Yıl (opsiyonel)</span>
-            <input
-              value={year}
-              onChange={(event) => setYear(event.target.value)}
-              inputMode="numeric"
-              placeholder="2024"
-              disabled={category === "game"}
+      {/* 3-Pane Workspace */}
+      <main
+        id="main-content"
+        className="relative flex flex-1 min-h-0 gap-4 p-3 sm:p-4"
+      >
+        {/* PANE 1: Left Filter Box */}
+        <aside
+          aria-label={t.filters}
+          className={cn(
+            "hidden shrink-0 overflow-hidden transition-[width,opacity,margin] duration-320 ease-in-out lg:block",
+            selected && isExpanded
+              ? "-mr-4 w-0 opacity-0 pointer-events-none"
+              : "w-[258px] opacity-100",
+          )}
+        >
+          <div className="pane-scroll shadow-soft h-full w-[258px] overflow-y-auto overscroll-y-auto rounded-2xl border border-border bg-card">
+            <FilterSidebar
+              category={category}
+              language={language}
+              region={region}
+              filters={filters}
+              pageSize={pageSize}
+              activeFilterCount={activeFilterCount}
+              disabled={false}
+              onCategoryChange={changeCategory}
+              onFiltersChange={updateFilters}
+              onPageSizeChange={setPageSize}
+              onResetFilters={resetFilters}
             />
-          </label>
-        </form>
-        {!isSearching && (
-          <p className="search-hint">
-            Katalogda gez veya {categoryLabels[category].toLocaleLowerCase("tr")} adıyla ara.
-          </p>
-        )}
-      </section>
-
-      {error && (
-        <section className="error-card" id="error-card" role="alert">
-          <strong>Bir sorun var.</strong>
-          <p>{error}</p>
-        </section>
-      )}
-
-      {selected && (
-        <section className="analyze-card" id="selected-media">
-          <div className="selected-summary">
-            {selected.image_url && (
-              <img
-                className={`selected-thumb ${selected.category}`}
-                src={selected.image_url}
-                alt=""
-              />
-            )}
-            <div>
-              <p className="eyebrow">
-                Seçilen {categoryLabels[selected.category].toLocaleLowerCase("tr")}
-              </p>
-              <h2>{selected.title}</h2>
-              {selected.release_date && (
-                <p className="muted">{selected.release_date.slice(0, 4)}</p>
-              )}
-            </div>
           </div>
-          <div className="analyze-actions">
-            <label className="field compact">
-              <span>Analiz dili</span>
-              <select
-                value={language}
-                onChange={(event) => setLanguage(event.target.value as "tr" | "en")}
-              >
-                <option value="tr">Türkçe</option>
-                <option value="en">English</option>
-              </select>
-            </label>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => analyzeMedia()}
-              disabled={loading !== null}
-            >
-              {loading === "analyze" ? "Yorumlar okunuyor…" : "Analiz et"}
-            </button>
-          </div>
-          {loading === "analyze" && (
-            <div className="ai-loader" role="status" aria-live="polite">
-              <span className="loader-orbit" aria-hidden="true" />
-              <div>
-                <strong>Topluluk okuması hazırlanıyor</strong>
-                <span>
-                  Kaynaklar taranıyor · yorumlar etiketleniyor · özet yazılıyor
-                </span>
-              </div>
-            </div>
+        </aside>
+
+        {/* PANE 2: Center Stage */}
+        <section
+          aria-label="Medya vitrini"
+          className={cn(
+            "catalog flex min-w-0 flex-col overflow-hidden transition-[width,flex] duration-320 ease-in-out",
+            selected && isExpanded
+              ? "hidden w-[240px] shrink-0 lg:flex xl:w-[260px]"
+              : "flex-1",
           )}
-        </section>
-      )}
-
-      {analysis && breakdown && (
-        <section className="result" id="analysis-result">
-          <div className="result-head">
-            <div>
-              <p className="eyebrow">Topluluk özeti</p>
-              <h2>{selected?.title}</h2>
-            </div>
-            <div className={`sentiment ${analysis.result.overall_sentiment}`}>
-              {sentimentLabels[analysis.result.overall_sentiment]}
-            </div>
-          </div>
-
-          {facts &&
-            (facts.genres.length > 0 ||
-              facts.age_rating ||
-              facts.runtime_minutes ||
-              facts.seasons ||
-              facts.episodes ||
-              facts.streaming_services.length > 0 ||
-              facts.hltb_main_hours) && (
-              <div className="facts-panel">
-                {facts.genres.length > 0 && (
-                  <div className="fact">
-                    <span>Tür</span>
-                    <strong>{facts.genres.join(" · ")}</strong>
-                  </div>
-                )}
-                {facts.age_rating && (
-                  <div className="fact">
-                    <span>Yaş</span>
-                    <strong>{facts.age_rating}</strong>
-                    {facts.age_reasons.length > 0 && (
-                      <em>{facts.age_reasons.join(" · ")}</em>
-                    )}
-                  </div>
-                )}
-                {facts.runtime_minutes && (
-                  <div className="fact">
-                    <span>
-                      {selectedCategory === "series" ? "Bölüm süresi" : "Süre"}
-                    </span>
-                    <strong>{formatDuration(facts.runtime_minutes)}</strong>
-                  </div>
-                )}
-                {selectedCategory === "series" && (facts.seasons || facts.episodes) && (
-                  <div className="fact">
-                    <span>Yapı</span>
-                    <strong>
-                      {facts.seasons ? `${facts.seasons} sezon` : ""}
-                      {facts.seasons && facts.episodes ? " · " : ""}
-                      {facts.episodes ? `${facts.episodes} bölüm` : ""}
-                    </strong>
-                  </div>
-                )}
-                {facts.streaming_services.length > 0 && (
-                  <div className="fact">
-                    <span>{selectedCategory === "game" ? "Platform" : "İzleme"}</span>
-                    <strong>{facts.streaming_services.join(" · ")}</strong>
-                  </div>
-                )}
-                {facts.hltb_main_hours && (
-                  <div className="fact fact-wide">
-                    <span>Bitirme süresi</span>
-                    <strong>
-                      Ana {formatHours(facts.hltb_main_hours)}
-                      {facts.hltb_extra_hours
-                        ? ` · Yan ${formatHours(facts.hltb_extra_hours)}`
-                        : ""}
-                      {facts.hltb_completionist_hours
-                        ? ` · %100 ${formatHours(facts.hltb_completionist_hours)}`
-                        : ""}
-                    </strong>
-                  </div>
-                )}
-              </div>
-            )}
-
-          <div className={`verdict-card ${analysis.result.verdict}`}>
-            <div>
-              <p className="eyebrow">Topluluk kararı</p>
-              <h3>{verdictHeadline}</h3>
-            </div>
-            <p>{analysis.result.verdict_reason}</p>
-          </div>
-
-          <div className="meter-card">
-            <div className="meter-head">
-              <h3>Topluluk duygu dağılımı</h3>
-              <span className="muted">
-                {labeled}/{breakdown.total} yorum sınıflandırıldı
-              </span>
-            </div>
-            <div className="meter-bar" aria-label="Duygu dağılımı">
-              <span
-                className="meter-positive"
-                style={{ width: `${percent(breakdown.positive)}%` }}
-              />
-              <span
-                className="meter-neutral"
-                style={{ width: `${percent(breakdown.neutral)}%` }}
-              />
-              <span
-                className="meter-negative"
-                style={{ width: `${percent(breakdown.negative)}%` }}
-              />
-            </div>
-            <div className="meter-legend">
-              <span>
-                <i className="dot positive" /> Olumlu %{percent(breakdown.positive)} ·{" "}
-                {breakdown.positive}
-              </span>
-              <span>
-                <i className="dot neutral" /> Kararsız %{percent(breakdown.neutral)} ·{" "}
-                {breakdown.neutral}
-              </span>
-              <span>
-                <i className="dot negative" /> Olumsuz %{percent(breakdown.negative)} ·{" "}
-                {breakdown.negative}
-              </span>
-            </div>
-          </div>
-
-          <p className="consensus">{analysis.result.audience_consensus}</p>
-
-          {!analysis.result.data_quality.sufficient && (
-            <div className="warning">
-              Bu içerik için yeterli yorum bulunamadı; özet sınırlı veriye dayanıyor.
-            </div>
-          )}
-
-          <div className="summary-block">
-            <h3>Spoiler’sız özet</h3>
-            <p>{analysis.result.spoiler_free_summary}</p>
-          </div>
-
-          <button
-            type="button"
-            className="spoiler-toggle"
-            onClick={() => setShowSpoilers((value) => !value)}
-          >
-            {showSpoilers ? "Spoiler’lı bölümü gizle" : "Spoiler’lı bölümü göster"}
-          </button>
-
-          {showSpoilers && (
-            <div className="spoiler-section">
-              <h3>Spoiler’lı detay</h3>
-              <p>{analysis.result.spoiler_section.summary}</p>
-              {analysis.result.spoiler_section.details.length > 0 && (
-                <ul>
-                  {analysis.result.spoiler_section.details.map((detail) => (
-                    <li key={detail}>{detail}</li>
-                  ))}
-                </ul>
-              )}
-              {rewatchDetails.length > 0 && (
-                <div className="rewatch-section">
-                  <h3>Fark etmemiş olabileceğin detaylar</h3>
-                  {rewatchDetails.map((detail) => (
-                    <article key={detail.title} className="rewatch-item">
-                      <h4>
-                        {detail.title}{" "}
-                        <span className="basis-tag">
-                          {detail.basis === "general" ? "genel bilgi" : "yorum kaynaklı"}
-                        </span>
-                      </h4>
-                      <p>{detail.detail}</p>
-                    </article>
-                  ))}
+        >
+          {selected && isExpanded ? (
+            <div className="pane-scroll flex-1 space-y-3 overflow-y-auto overscroll-y-auto pr-1 pb-4">
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-background/95 py-2 backdrop-blur-xs">
+                <div className="min-w-0">
+                  <span className="block font-mono text-[10px] text-muted-foreground">
+                    {t.selectedShelf}
+                  </span>
+                  <h2 className="truncate font-display text-sm font-semibold text-foreground">
+                    {verticalRailTitle}
+                  </h2>
                 </div>
-              )}
-            </div>
-          )}
-
-          <div className="audience-grid">
-            <div className="summary-block">
-              <h3>Kime göre {actionVerb}?</h3>
-              <ul>
-                {analysis.result.who_should_watch.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="summary-block">
-              <h3>Kime göre {actionVerbNegative}?</h3>
-              <ul>
-                {analysis.result.who_should_skip.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div className="aspect-grid">
-            <div className="aspect-column">
-              <h3>En çok övülen</h3>
-              {analysis.result.praised_aspects.length === 0 && (
-                <p className="muted">Belirgin bir tema yok.</p>
-              )}
-              {analysis.result.praised_aspects.map((aspect) => (
-                <article key={aspect.topic} className="aspect">
-                  <h4>{aspect.topic}</h4>
-                  <p>{aspect.summary}</p>
-                </article>
-              ))}
-            </div>
-            <div className="aspect-column">
-              <h3>En çok eleştirilen</h3>
-              {analysis.result.criticized_aspects.length === 0 && (
-                <p className="muted">Belirgin bir tema yok.</p>
-              )}
-              {analysis.result.criticized_aspects.map((aspect) => (
-                <article key={aspect.topic} className="aspect">
-                  <h4>{aspect.topic}</h4>
-                  <p>{aspect.summary}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-
-          {similarMedia.length > 0 && (
-            <div className="similar-section">
-              <div className="similar-head">
-                <div>
-                  <p className="eyebrow">Bunu sevdiysen</p>
-                  <h3>Bunları da beğenebilirsiniz</h3>
-                </div>
-                <p className="catalog-subtitle">Karta tıkla, yorumları gör.</p>
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(false)}
+                  className="shrink-0 rounded-md border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {t.shelvesBtn}
+                </button>
               </div>
-              <div className="similar-row">
-                {similarMedia.map((item) => (
-                  <MediaCard
+
+              <div role="list" className="flex flex-col gap-1.5">
+                {verticalRailItems.map((item, idx) => (
+                  <div
                     key={`${item.category}:${item.external_id}`}
-                    item={item}
-                    note={item.reason}
-                    onSelect={chooseMedia}
-                    disabled={loading !== null}
-                  />
+                    style={{ "--stagger-i": Math.min(idx, 10) } as CSSProperties}
+                    className="stagger-row"
+                  >
+                    <MediaCard
+                      item={item}
+                      compact
+                      selected={
+                        selected.category === item.category &&
+                        selected.external_id === item.external_id
+                      }
+                      disabled={false}
+                      onSelect={(picked) => selectMediaItem(picked)}
+                    />
+                  </div>
                 ))}
               </div>
-              {tasteDisliked.length > 0 && (
-                <p className="dislike-note">
-                  Bunları sevmediysen {personalActionNegative}:{" "}
-                  {tasteDisliked.map((item) => item.title).join(" · ")}
-                </p>
-              )}
             </div>
-          )}
-
-          {similarMedia.length === 0 && (tasteLiked.length > 0 || tasteDisliked.length > 0) && (
-            <div className="taste-section">
-              <div className="section-note">
-                <p className="eyebrow">Zevk eşleşmesi</p>
-              </div>
-              <div className="taste-grid">
-                <div className="taste-block">
-                  <h3>Bunları sevdiysen {personalAction}</h3>
-                  <ul>
-                    {tasteLiked.map((item) => (
-                      <li key={item.title}>
-                        <strong>{item.title}</strong>
-                        {item.reason && <span>{item.reason}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="taste-block">
-                  <h3>Bunları sevmediysen {personalActionNegative}</h3>
-                  <ul>
-                    {tasteDisliked.map((item) => (
-                      <li key={item.title}>
-                        <strong>{item.title}</strong>
-                        {item.reason && <span>{item.reason}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="analysis-vote">
-            <div>
-              <p className="eyebrow">Geri bildirim</p>
-              <h3>Bu açıklama faydalı mı?</h3>
-            </div>
-            <div className="analysis-vote-actions">
-              <button
-                type="button"
-                className={`vote-button ${analysisVote === "up" ? "active" : ""}`}
-                onClick={() => voteAnalysis("up")}
-                aria-label="Bu açıklama faydalı"
-              >
-                <span>↑</span> Faydalı <b>{analysisFeedback.up}</b>
-              </button>
-              <button
-                type="button"
-                className={`vote-button ${analysisVote === "down" ? "active" : ""}`}
-                onClick={() => voteAnalysis("down")}
-                aria-label="Bu açıklama faydalı değil"
-              >
-                <span>↓</span> Faydalı değil <b>{analysisFeedback.down}</b>
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-      <section className="catalog">
-        <div className="catalog-head">
-          <div>
-            <p className="eyebrow">{isSearching ? "Arama sonuçları" : "Katalog"}</p>
-            <h2>
-              {isSearching
-                ? `${categoryLabels[category]} araması`
-                : `${categoryLabels[category]} arşivi`}
-            </h2>
-            <p className="catalog-subtitle">
-              {isSearching
-                ? `“${query}” için ${mediaItems.length} sonuç`
-                : `${catalogItems.length}${catalogHasMore ? "+" : ""} yüklendi · ${category === "game" ? "popülerlik sırası · " : ""}bir karta tıkla, yorumları gör`}
-            </p>
-          </div>
-          {isSearching && (
-            <button type="button" className="text-button" onClick={clearSearch}>
-              ← Kataloğa dön
-            </button>
-          )}
-        </div>
-
-        {catalogLoading && (
-          <div className={`catalog-skeleton-grid ${category}`} aria-label="Katalog yükleniyor">
-            {Array.from({ length: 12 }, (_, index) => (
-              <div key={index} className="catalog-skeleton-card" />
-            ))}
-          </div>
-        )}
-
-        {catalogError && !catalogLoading && (
-          <div className="catalog-error">
-            <strong>Katalog yüklenemedi.</strong>
-            <span>{catalogError}</span>
-            <span>Arama kutusunu kullanmaya devam edebilirsin.</span>
-          </div>
-        )}
-
-        {!catalogLoading && (
-          <div className={`catalog-grid ${category}`} role="list">
-            {visibleItems.map((item) => (
-              <MediaCard
-                key={`${item.category}:${item.external_id}`}
-                item={item}
-                onSelect={chooseMedia}
-                disabled={loading !== null}
-              />
-            ))}
-          </div>
-        )}
-
-        {!catalogLoading && visibleItems.length === 0 && (
-          <p className="empty-state">
-            Bu kategoride şu an katalog öğesi yok. Arama kutusunu dene.
-          </p>
-        )}
-
-        {!isSearching && hasMore && (
-          <div className="load-more" ref={loadMoreRef}>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => void loadMoreCatalog()}
-              disabled={catalogMoreLoading}
+          ) : (
+            /* Scrollable Stage: Posters stretch on bottom overscroll; Official Legal Footer sits at scroll-end without bouncing */
+            <div
+              ref={centerScrollRef}
+              className="pane-scroll flex flex-1 flex-col justify-between overflow-y-auto overscroll-none pr-1 pb-2"
             >
-              {catalogMoreLoading
-                ? "Yükleniyor…"
-                : `+ 30 ${categoryLabels[category].toLocaleLowerCase("tr")} daha`}
-            </button>
-          </div>
-        )}
+              <div
+                style={{
+                  transform:
+                    overscrollStretch > 0
+                      ? `translate3d(0, -${overscrollStretch}px, 0)`
+                      : undefined,
+                }}
+                className="transition-transform duration-200 ease-out will-change-transform"
+              >
+                {isGridMode ? (
+                    <div className="space-y-4">
+                      <div className="catalog-head flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={resetAll}
+                              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                            >
+                              <ArrowLeft
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>{t.backToShelves}</span>
+                            </button>
+                            <h1 className="font-display text-lg font-semibold text-foreground">
+                              {activeShelfGrid?.title ??
+                                filters.personName ??
+                                filters.studio ??
+                                (submittedQuery
+                                  ? `“${submittedQuery}”`
+                                  : t.categories[category])}
+                            </h1>
+                          </div>
+                          <p
+                            aria-live="polite"
+                            className="catalog-subtitle font-mono text-xs text-muted-foreground"
+                          >
+                            {gridLoading
+                              ? t.loading
+                              : `${gridItems.length}${gridHasMore ? "+" : ""} · ${pageSize}`}
+                          </p>
+                        </div>
+                      </div>
 
-        {!isSearching && !hasMore && visibleItems.length > 0 && (
-          <p className="catalog-end">
-            {categoryLabels[category]} kataloğunun sonu · {catalogItems.length} öğe
-          </p>
-        )}
-      </section>
+                      {activeChips.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {activeChips.map((chip) => (
+                            <button
+                              key={chip.key}
+                              type="button"
+                              onClick={chip.onRemove}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors hover:border-foreground/50 cursor-pointer"
+                            >
+                              <span>{chip.label}</span>
+                              <X
+                                className="size-3 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
-    </main>
-  );
-}
+                      {gridLoading && (
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className={cn(
+                            "grid gap-4 pt-1",
+                            category === "game"
+                              ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                              : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
+                          )}
+                        >
+                          {Array.from({ length: pageSize }, (_, idx) => (
+                            <div key={idx} className="space-y-2">
+                              <Skeleton
+                                className={
+                                  category === "game"
+                                    ? "aspect-[460/215]"
+                                    : "aspect-[2/3]"
+                                }
+                              />
+                              <Skeleton className="h-3.5 w-3/4" />
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
-function formatDuration(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const remainder = Math.round(minutes % 60);
-  return hours ? `${hours}s ${remainder}dk` : `${remainder}dk`;
-}
+                      {gridError && !gridLoading && (
+                        <ErrorStateCard
+                          message={gridError}
+                          language={language}
+                          onRetry={() => void fetchDiscoverPage(0, false)}
+                          className="catalog-error"
+                        />
+                      )}
 
-function formatHours(hours: number): string {
-  return formatDuration(Math.round(hours * 60));
-}
+                      {!gridLoading && gridItems.length > 0 && (
+                        <div
+                          role="list"
+                          className={cn(
+                            `catalog-grid ${category}`,
+                            "grid gap-x-4 gap-y-6 pt-1",
+                            category === "game"
+                              ? selected
+                                ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+                                : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+                              : selected
+                                ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+                                : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
+                          )}
+                        >
+                          {gridItems.map((item) => (
+                            <MediaCard
+                              key={`${item.category}:${item.external_id}`}
+                              item={item}
+                              selected={
+                                selected?.category === item.category &&
+                                selected?.external_id === item.external_id
+                              }
+                              disabled={false}
+                              onSelect={(picked) =>
+                                selectMediaItem(picked, {
+                                  title:
+                                    activeShelfGrid?.title ??
+                                    t.categories[category],
+                                  items: gridItems,
+                                })
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
 
-function MediaCard({
-  item,
-  note,
-  onSelect,
-  disabled,
-}: {
-  item: Media;
-  note?: string;
-  onSelect: (item: Media) => void;
-  disabled: boolean;
-}) {
-  const year = item.release_date ? item.release_date.slice(0, 4) : "";
-  return (
-    <button
-      type="button"
-      role="listitem"
-      className={`media-card ${item.category}`}
-      onClick={() => onSelect(item)}
-      disabled={disabled}
-      aria-label={`${item.title} yorumlarını göster`}
-    >
-      <span className="media-poster">
-        {item.image_url ? (
-          <img src={item.image_url} alt="" />
-        ) : (
-          <span className="media-card-fallback">
-            {item.title.slice(0, 2).toLocaleUpperCase("tr")}
-          </span>
-        )}
-      </span>
-      <span className="media-meta">
-        <strong>{item.title}</strong>
-        {year && <span>{year}</span>}
-        {note && <span className="media-reason">{note}</span>}
-      </span>
-    </button>
+                      {!gridLoading && !gridError && gridItems.length === 0 && (
+                        <div className="flex min-h-[54vh] flex-col items-center justify-center px-6 py-12 text-center">
+                          <svg
+                            viewBox="0 0 96 96"
+                            fill="none"
+                            aria-hidden="true"
+                            className="mb-5 size-20 text-muted-foreground/55"
+                          >
+                            <circle
+                              cx="48"
+                              cy="48"
+                              r="36"
+                              stroke="currentColor"
+                              strokeWidth="1.75"
+                              strokeDasharray="4 4"
+                            />
+                            <rect
+                              x="26"
+                              y="32"
+                              width="44"
+                              height="32"
+                              rx="6"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            />
+                            <circle
+                              cx="48"
+                              cy="48"
+                              r="8"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            />
+                            <path
+                              d="M33 25h30M33 71h30"
+                              stroke="currentColor"
+                              strokeWidth="1.75"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+
+                          <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                            {submittedQuery
+                              ? language === "tr"
+                                ? `“${submittedQuery}” için eşleşen bir yapım bulamadık`
+                                : `Nothing matched “${submittedQuery}”`
+                              : language === "tr"
+                                ? "Bu filtre kombinasyonuna uyan bir yapım henüz yok"
+                                : t.noResults}
+                          </h2>
+
+                          <p className="mt-2 max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                            {language === "tr"
+                              ? "Seçtiğin yıl aralığını, minimum puanı veya platform tercihlerini biraz esneterek çok daha geniş bir seçkiye göz atabilirsin."
+                              : "Try relaxing the rating slider, year range, or platform selection to explore more titles."}
+                          </p>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={resetAll}
+                            className="mt-6 rounded-full px-5"
+                          >
+                            {t.resetFilters}
+                          </Button>
+                        </div>
+                      )}
+
+                      {!gridLoading && gridHasMore && (
+                        <div className="space-y-4 pt-3">
+                          {gridMoreLoading && (
+                            <div
+                              role="status"
+                              className={cn(
+                                "grid gap-4",
+                                category === "game"
+                                  ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+                                  : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5",
+                              )}
+                            >
+                              {Array.from({ length: 5 }, (_, idx) => (
+                                <Skeleton
+                                  key={idx}
+                                  className={
+                                    category === "game"
+                                      ? "aspect-[460/215]"
+                                      : "aspect-[2/3]"
+                                  }
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex justify-center">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() =>
+                                void fetchDiscoverPage(gridOffset, true)
+                              }
+                              disabled={gridMoreLoading}
+                              className="load-more-button min-w-52"
+                            >
+                              {gridMoreLoading ? (
+                                <>
+                                  <Loader2
+                                    className="size-4 animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{t.loading}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ChevronDown
+                                    className="size-4"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    {t.loadMore} (+{pageSize})
+                                  </span>
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-7">
+                      <h1 className="sr-only">
+                        MediaPulse {t.categories[category]}
+                      </h1>
+
+                      {shelvesLoading && (
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className="space-y-7"
+                        >
+                          {Array.from({ length: 4 }, (_, shelfIdx) => (
+                            <div key={shelfIdx} className="space-y-3">
+                              <Skeleton className="h-6 w-52" />
+                              <div className="flex gap-4 overflow-hidden">
+                                {Array.from({ length: 6 }, (__, cardIdx) => (
+                                  <div
+                                    key={cardIdx}
+                                    className={cn(
+                                      "shrink-0 space-y-2",
+                                      category === "game"
+                                        ? "w-[250px]"
+                                        : "w-[160px]",
+                                    )}
+                                  >
+                                    <Skeleton
+                                      className={
+                                        category === "game"
+                                          ? "aspect-[460/215]"
+                                          : "aspect-[2/3]"
+                                      }
+                                    />
+                                    <Skeleton className="h-3.5 w-3/4" />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {shelvesError && !shelvesLoading && (
+                        <ErrorStateCard
+                          message={shelvesError}
+                          language={language}
+                          onRetry={() => setShelvesReloadTick((v) => v + 1)}
+                          className="catalog-error"
+                        />
+                      )}
+
+                      {!shelvesLoading &&
+                        shelves.map((shelf) => (
+                          <MediaShelf
+                            key={shelf.id}
+                            shelf={shelf}
+                            language={language}
+                            selected={selected}
+                            disabled={false}
+                            onSelectMedia={(item, sh) =>
+                              selectMediaItem(item, {
+                                title: sh.title,
+                                items: sh.items,
+                              })
+                            }
+                            onShowAll={(sh) =>
+                              setActiveShelfGrid({ id: sh.id, title: sh.title })
+                            }
+                          />
+                        ))}
+                    </div>
+                  )}
+              </div>
+
+              <SiteFooter
+                language={language}
+                region={region}
+                onRegionChange={handleRegionChange}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* PANE 3: Floating Upper-Layer Preview / Auto-Analyzing Expanded Report */}
+        <aside
+          aria-label={t.preview}
+          className={cn(
+            "z-20 transition-[width,flex,opacity,transform] duration-320 ease-in-out",
+            !selected
+              ? "-ml-4 w-0 shrink-0 translate-x-4 overflow-hidden opacity-0 pointer-events-none"
+              : isExpanded
+                ? "fixed inset-3 z-40 flex-1 translate-x-0 opacity-100 lg:static lg:inset-auto lg:z-20 lg:min-w-0"
+                : "fixed inset-x-3 top-16 bottom-3 z-40 translate-x-0 opacity-100 lg:static lg:inset-auto lg:z-20 lg:w-[392px] lg:shrink-0 xl:w-[424px]",
+          )}
+        >
+          {selected && (
+            <PreviewPanel
+              selected={selected}
+              preview={preview}
+              previewLoading={previewLoading}
+              analysis={analysis}
+              language={language}
+              loading={loading}
+              error={error}
+              isExpanded={isExpanded}
+              showSpoilers={showSpoilers}
+              analysisFeedback={analysisFeedback}
+              analysisVote={analysisVote}
+              onToggleExpand={handleToggleExpand}
+              onClose={closePreview}
+              onAnalyze={() => void runAnalysis()}
+              onCancelAnalyze={cancelAnalysis}
+              onToggleSpoilers={setShowSpoilers}
+              onVote={voteAnalysis}
+              onSelectSimilar={(sim) => selectMediaItem(sim)}
+              onSelectPerson={handleSelectPerson}
+            />
+          )}
+        </aside>
+      </main>
+    </div>
   );
 }
