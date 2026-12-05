@@ -643,9 +643,20 @@ async def _tmdb_endpoint_items(
     )
     items: list[Media] = []
     seen: set[str] = set()
+    first_error: Exception | None = None
+    ok_responses = 0
     for resp in responses:
-        if isinstance(resp, Exception) or resp.status_code >= 400:
+        if isinstance(resp, Exception):
+            if first_error is None:
+                first_error = resp
             continue
+        if resp.status_code >= 400:
+            if first_error is None:
+                first_error = TMDBError(
+                    f"TMDB {path} HTTP {resp.status_code}"
+                )
+            continue
+        ok_responses += 1
         for raw in resp.json().get("results", []):
             rel = (
                 raw.get("first_air_date" if category == "series" else "release_date")
@@ -660,6 +671,11 @@ async def _tmdb_endpoint_items(
             items.append(item)
             if len(items) >= limit:
                 return items
+    # Every request failed (network blip, rate limit, outage). Surface the
+    # error instead of returning an empty page, so callers can retry rather
+    # than treating it as a genuine "no results" and caching it.
+    if ok_responses == 0 and first_error is not None:
+        raise first_error
     return items
 
 
