@@ -66,13 +66,25 @@ class CatalogPage(BaseModel):
     has_more: bool
 
 
+SupportedLanguage = Literal["tr", "en", "zh", "hi", "es", "ar"]
+
+LANGUAGE_NAMES: dict[str, str] = {
+    "tr": "Turkish",
+    "en": "English",
+    "zh": "Simplified Chinese",
+    "hi": "Hindi",
+    "es": "Spanish",
+    "ar": "Arabic",
+}
+
+
 class AnalysisRequest(BaseModel):
     category: Category
     external_id: str = Field(min_length=1, max_length=32, pattern=r"^\d+$")
-    language: Literal["tr", "en"] = "tr"
+    language: SupportedLanguage = "tr"
 
 
-CATALOG_TTL_SECONDS = 300
+CATALOG_TTL_SECONDS = 3600
 
 
 @dataclass
@@ -150,7 +162,7 @@ async def search_media(
 async def catalog(
     category: Category = Query(...),
     offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=30, ge=1, le=30),
+    limit: int = Query(default=30, ge=1, le=60),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
 ) -> CatalogPage:
@@ -472,7 +484,7 @@ async def analyze(
             settings,
             media,
             comments,
-            language="Turkish" if payload.language == "tr" else "English",
+            language=LANGUAGE_NAMES.get(payload.language, "English"),
         )
     except httpx.TimeoutException as exc:
         raise HTTPException(
