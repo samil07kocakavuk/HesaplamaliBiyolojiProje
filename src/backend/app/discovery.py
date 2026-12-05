@@ -1722,7 +1722,8 @@ async def discover_media(
                     )
                 except (TMDBError, httpx.HTTPError) as exc:
                     logger.warning("TMDB discover alınamadı: %s", exc)
-                    state.exhausted = True
+                    # Transient failure: leave state non-exhausted so the next
+                    # request retries this page instead of returning empty for 2h.
                     break
                 state.next_page += 1
                 if not page_items:
@@ -1888,7 +1889,7 @@ async def discover_media(
                         page_items = await steam.catalog_page(state.next_page, limit=30)
                 except (SteamError, httpx.HTTPError) as exc:
                     logger.warning("Oyun discover alınamadı: %s", exc)
-                    state.exhausted = True
+                    # Transient failure: allow the next request to retry.
                     break
 
                 state.next_page += 1
