@@ -544,7 +544,7 @@ export function SiteFooter({
               </div>
 
               {/* Document Switch Tabs inside Modal */}
-              <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-border px-4 py-2">
+              <div className="flex flex-wrap gap-1.5 border-b border-border px-4 py-2.5">
                 {navItems.map(([key, label]) => {
                   const isCurrent = visibleDocKey === key;
                   return (
