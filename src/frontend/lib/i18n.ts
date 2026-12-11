@@ -210,6 +210,8 @@ type Dictionary = {
   noResults: string;
   themeLight: string;
   themeDark: string;
+  themeLightLabel: string;
+  themeDarkLabel: string;
 };
 
 export const UI_TEXT: Record<SupportedLanguage, Dictionary> = {
@@ -314,6 +316,8 @@ export const UI_TEXT: Record<SupportedLanguage, Dictionary> = {
     noResults: "Seçili ölçütlere uygun yapım bulunamadı.",
     themeLight: "Aydınlık temaya geç",
     themeDark: "Karanlık temaya geç",
+    themeLightLabel: "Açık Mod",
+    themeDarkLabel: "Koyu Mod",
   },
   en: {
     categories: { movie: "Movies", series: "Series", game: "Games" },
@@ -415,6 +419,8 @@ export const UI_TEXT: Record<SupportedLanguage, Dictionary> = {
     noResults: "No titles matched the active filters.",
     themeLight: "Switch to light mode",
     themeDark: "Switch to dark mode",
+    themeLightLabel: "Light Mode",
+    themeDarkLabel: "Dark Mode",
   },
   zh: {
     categories: { movie: "电影", series: "剧集", game: "游戏" },
@@ -515,6 +521,8 @@ export const UI_TEXT: Record<SupportedLanguage, Dictionary> = {
     noResults: "未找到符合当前筛选条件的作品。",
     themeLight: "切换浅色主题",
     themeDark: "切换深色主题",
+    themeLightLabel: "浅色模式",
+    themeDarkLabel: "深色模式",
   },
   hi: {
     categories: { movie: "फ़िल्में", series: "सीरीज़", game: "गेम्स" },
@@ -616,6 +624,8 @@ export const UI_TEXT: Record<SupportedLanguage, Dictionary> = {
     noResults: "चयनित फ़िल्टर से कोई परिणाम नहीं मिला।",
     themeLight: "लाइट मोड",
     themeDark: "डार्क मोड",
+    themeLightLabel: "लाइट मोड",
+    themeDarkLabel: "डार्क मोड",
   },
   es: {
     categories: { movie: "Películas", series: "Series", game: "Juegos" },
@@ -717,6 +727,8 @@ export const UI_TEXT: Record<SupportedLanguage, Dictionary> = {
     noResults: "No se encontraron títulos con estos filtros.",
     themeLight: "Modo claro",
     themeDark: "Modo oscuro",
+    themeLightLabel: "Modo claro",
+    themeDarkLabel: "Modo oscuro",
   },
   ar: {
     categories: { movie: "أفلام", series: "مسلسلات", game: "ألعاب" },
@@ -818,6 +830,8 @@ export const UI_TEXT: Record<SupportedLanguage, Dictionary> = {
     noResults: "لم يتم العثور على أعمال مطابقة للفلاتر.",
     themeLight: "الوضع الفاتح",
     themeDark: "الوضع الداكن",
+    themeLightLabel: "الوضع الفاتح",
+    themeDarkLabel: "الوضع الداكن",
   },
 };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Settings, User, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Sparkles, User, X } from "lucide-react";
 
 import {
   ANALYSIS_STORY_PHRASES,
@@ -140,7 +140,7 @@ export function CastPortraitGallery({
 
         <div className="flex items-center gap-1.5">
           {!showAll && cast.length > (compact ? 3 : 5) && (
-            <div className="hidden items-center gap-1 sm:flex">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => scrollRail(-1)}
@@ -152,28 +152,39 @@ export function CastPortraitGallery({
                   aria-hidden="true"
                 />
               </button>
-              <button
-                type="button"
-                onClick={() => scrollRail(1)}
-                aria-label="Sağa kaydır"
-                className="grid size-6 place-items-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground cursor-pointer"
-              >
-                <ChevronRight
-                  className="size-3.5 translate-x-[0.5px]"
-                  aria-hidden="true"
-                />
-              </button>
+              {canRight || !canExpand ? (
+                <button
+                  type="button"
+                  onClick={() => scrollRail(1)}
+                  aria-label="Sağa kaydır"
+                  className="grid size-6 place-items-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground cursor-pointer"
+                >
+                  <ChevronRight
+                    className="size-3.5 translate-x-[0.5px]"
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-expanded={showAll}
+                  onClick={() => setShowAll(true)}
+                  className="rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground cursor-pointer"
+                >
+                  {`${dl.showAllCast} (${cast.length})`}
+                </button>
+              )}
             </div>
           )}
 
-          {canExpand && (
+          {showAll && canExpand && (
             <button
               type="button"
               aria-expanded={showAll}
-              onClick={() => setShowAll((prev) => !prev)}
+              onClick={() => setShowAll(false)}
               className="rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground cursor-pointer"
             >
-              {showAll ? dl.showLessCast : `${dl.showAllCast} (${cast.length})`}
+              {dl.showLessCast}
             </button>
           )}
         </div>
@@ -269,10 +280,9 @@ export function AnalysisStoryLoader({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-secondary/80 text-foreground">
-            <Settings
-              className="size-4 animate-spin"
-              style={{ animationDuration: "3s" }}
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-secondary/80 text-primary">
+            <Sparkles
+              className="size-4 animate-pulse"
               aria-hidden="true"
             />
           </span>

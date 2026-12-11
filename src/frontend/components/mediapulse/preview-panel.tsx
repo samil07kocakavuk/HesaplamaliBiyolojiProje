@@ -13,8 +13,8 @@ import {
   Layers,
   Play,
   RefreshCw,
-  Settings,
   ShieldAlert,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Trophy,
@@ -800,15 +800,14 @@ export function PreviewPanel({
             </Button>
           ) : isAnalyzing ? (
             <div className="flex items-center gap-2">
-              <div className="flex min-h-10 flex-1 items-center gap-2.5 overflow-hidden rounded-lg border border-border bg-secondary/70 px-3 py-2 text-xs font-medium text-foreground">
-                <Settings
-                  className="size-4 shrink-0 animate-spin"
-                  style={{ animationDuration: "3s" }}
+              <div className="flex min-h-10 flex-1 items-center gap-2.5 rounded-lg border border-border bg-secondary/70 px-3 py-2 text-xs font-medium text-foreground">
+                <Sparkles
+                  className="size-4 shrink-0 animate-pulse text-primary"
                   aria-hidden="true"
                 />
                 <span
                   key={liveStoryPhrase}
-                  className="animate-phrase-reveal line-clamp-1"
+                  className="animate-phrase-reveal leading-snug"
                 >
                   {liveStoryPhrase}
                 </span>
