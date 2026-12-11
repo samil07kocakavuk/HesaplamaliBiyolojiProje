@@ -126,10 +126,6 @@ export function ExpandedMediaHero({
     : "";
 
   const displayTitle = preview?.media.title || selected.title;
-  const showOriginalTitle =
-    Boolean(preview?.original_title) &&
-    preview!.original_title.trim().toLowerCase() !==
-      displayTitle.trim().toLowerCase();
 
   const writers = (preview?.crew_highlights ?? []).filter(
     (c) => c.role === "Screenplay" || c.role === "Writer",
@@ -281,7 +277,6 @@ export function ExpandedMediaHero({
                   />
                   <p className="text-xs font-medium text-muted-foreground">
                     {displayTitle}
-                    {showOriginalTitle ? ` · ${preview!.original_title}` : ""}
                   </p>
                 </>
               ) : (
@@ -289,11 +284,6 @@ export function ExpandedMediaHero({
                   <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
                     {displayTitle}
                   </h2>
-                  {showOriginalTitle && (
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {preview!.original_title}
-                    </p>
-                  )}
                 </>
               )}
 
@@ -779,13 +769,19 @@ export function AnalysisBento({
 
   const tasteLiked = result.taste_guidance?.if_you_liked ?? [];
   const tasteDisliked = result.taste_guidance?.if_you_disliked ?? [];
-  const similarMedia =
-    result.similar_media && result.similar_media.length > 0
-      ? result.similar_media
-      : (preview?.recommendations ?? []).map((item) => ({
-          ...item,
-          reason: "",
-        }));
+  const targetSimilarCount = selectedCategory === "game" ? 8 : 10;
+  const baseSimilar = result.similar_media ?? [];
+  const seenSimilarIds = new Set(baseSimilar.map((item) => item.external_id));
+  const extraRecommendations = (preview?.recommendations ?? [])
+    .filter((item) => !seenSimilarIds.has(item.external_id))
+    .map((item) => ({
+      ...item,
+      reason: "",
+    }));
+  const similarMedia = [...baseSimilar, ...extraRecommendations].slice(
+    0,
+    targetSimilarCount,
+  );
   const rewatchDetails = result.rewatch_details ?? [];
 
   return (

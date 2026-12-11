@@ -288,7 +288,7 @@ async def _resolve_similar(
     steam: SteamClient,
     media: Media,
     analysis: Analysis,
-    limit: int = 5,
+    limit: int = 10,
 ) -> list[SimilarMedia]:
     liked = analysis.taste_guidance.if_you_liked[:limit]
     similar: list[SimilarMedia] = []

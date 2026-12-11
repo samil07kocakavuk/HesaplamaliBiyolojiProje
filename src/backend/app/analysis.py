@@ -204,8 +204,8 @@ Rules:
 - Focus on aspects relevant to a {subject}: {context["aspects"]}.
 - who_should_watch/who_should_skip mean which {context["audience"]}
   should {context["action"]} it.
-- taste_guidance: 4-5 widely known comparable {subject} titles for
-  "if_you_liked"; 2-3 for "if_you_disliked".
+- taste_guidance: 8-10 widely known comparable {subject} titles for
+  "if_you_liked"; 5-6 for "if_you_disliked".
   "if_you_liked" means works a fan of this item probably enjoyed; "if_you_disliked"
   means works a detractor probably disliked. Use general knowledge only here;
   do not add these titles to `sources`. Omit a direction if you are not confident.

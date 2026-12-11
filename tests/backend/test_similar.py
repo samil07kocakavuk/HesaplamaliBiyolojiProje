@@ -88,7 +88,7 @@ async def test_similar_media_resolves_movie_titles_and_recommendations() -> None
             tmdb, steam, media, make_analysis(["Arrival", "Interstellar"])
         )
 
-    assert len(similar) == 5
+    assert len(similar) == 7
     assert [item.title for item in similar[:2]] == ["Arrival", "Interstellar"]
     assert similar[0].image_url.endswith("/329865.jpg")
     assert similar[0].reason == "Benzer ton"
