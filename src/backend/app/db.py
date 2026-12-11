@@ -148,6 +148,18 @@ class AnalysisFeedback(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class CachedPayload(Base):
+    __tablename__ = "cached_payloads"
+
+    cache_key: Mapped[str] = mapped_column(String(180), primary_key=True)
+    category: Mapped[str] = mapped_column(String(30), index=True)
+    payload_json: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True
+    )
+
+
 
 
 def normalize_database_url(url: str) -> str:
