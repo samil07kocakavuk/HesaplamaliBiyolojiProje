@@ -200,7 +200,7 @@ export function ExpandedMediaHero({
       {/* 2. Editorial Masthead Card: Official Poster (Afiş) + Official Clearlogo + Metadata + Overview + Direct Platform Pills */}
       <section
         aria-label={dl.detailPageTitle}
-        className="rounded-2xl border border-border bg-background p-5 sm:p-6"
+        className="shadow-soft rounded-2xl border border-border bg-card p-5 sm:p-6"
       >
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
           {/* Official Vertical Poster (Afiş) */}
@@ -813,7 +813,7 @@ export function AnalysisBento({
 
       {/* Row 2: Spoiler-Free Summary + Audience Fit */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="rounded-2xl border border-border bg-background p-5 xl:col-span-5">
+        <div className="shadow-soft rounded-2xl border border-border bg-card p-5 xl:col-span-5">
           <h3 className="font-display text-sm font-semibold text-foreground">
             {t.spoilerFree}
           </h3>
@@ -822,7 +822,7 @@ export function AnalysisBento({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-border bg-background p-5 sm:grid-cols-2 sm:divide-x sm:divide-border xl:col-span-7">
+        <div className="shadow-soft grid grid-cols-1 gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 sm:divide-x sm:divide-border xl:col-span-7">
           <div className="space-y-2.5">
             <h3 className="inline-flex items-center gap-1.5 font-display text-sm font-semibold text-foreground">
               <CheckCircle2
@@ -861,7 +861,7 @@ export function AnalysisBento({
 
       {/* Row 3: Praised vs Criticized */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-background p-5">
+        <div className="shadow-soft rounded-2xl border border-border bg-card p-5">
           <h3 className="font-display text-sm font-semibold text-foreground">
             {at.praisedAspects}
           </h3>
@@ -883,7 +883,7 @@ export function AnalysisBento({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-background p-5">
+        <div className="shadow-soft rounded-2xl border border-border bg-card p-5">
           <h3 className="font-display text-sm font-semibold text-foreground">
             {at.criticizedAspects}
           </h3>
@@ -908,7 +908,7 @@ export function AnalysisBento({
 
       {/* Row 4: Spoiler Vault */}
       <Collapsible open={showSpoilers} onOpenChange={onToggleSpoilers}>
-        <div className="rounded-2xl border border-dashed border-border bg-background">
+        <div className="shadow-soft rounded-2xl border border-dashed border-border bg-card">
           <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center sm:px-5">
             <div className="flex items-center gap-2">
               <ShieldAlert
@@ -994,7 +994,7 @@ export function AnalysisBento({
 
       {/* Row 5: Similar Media / Recommendations */}
       {similarMedia.length > 0 && (
-        <div className="rounded-2xl border border-border bg-background p-5">
+        <div className="shadow-soft rounded-2xl border border-border bg-card p-5">
           <h3 className="mb-3 font-display text-sm font-semibold text-foreground">
             {t.similarMedia}
           </h3>
@@ -1060,7 +1060,7 @@ export function AnalysisBento({
         )}
 
       {/* Row 6: Vote Feedback */}
-      <div className="rounded-2xl border border-border bg-background p-5">
+      <div className="shadow-soft rounded-2xl border border-border bg-card p-5">
         <div className="analysis-vote flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <h3 className="font-display text-sm font-semibold text-foreground">
             {t.helpfulQuestion}

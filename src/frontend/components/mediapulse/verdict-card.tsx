@@ -79,7 +79,7 @@ export function CommunityVerdictCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-background",
+        "shadow-soft rounded-2xl border border-border bg-card",
         compact ? "space-y-3.5 p-4" : "space-y-4 p-5 sm:p-6",
       )}
     >
