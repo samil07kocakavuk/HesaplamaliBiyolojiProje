@@ -232,7 +232,7 @@ export default function HomePage() {
     setShelvesLoading(true);
     setShelvesError(null);
 
-    (async () => {
+    void (async () => {
       try {
         const params = new URLSearchParams({
           category,
@@ -344,7 +344,7 @@ export default function HomePage() {
     const reqId = ++previewReqId.current;
     setPreviewLoading(true);
 
-    (async () => {
+    void (async () => {
       try {
         const params = new URLSearchParams({ language, region });
         const res = await fetch(

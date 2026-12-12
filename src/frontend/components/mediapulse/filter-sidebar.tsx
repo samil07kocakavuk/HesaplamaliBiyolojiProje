@@ -262,10 +262,10 @@ export function FilterSidebar({
             title={t.resetFilters}
             aria-label={t.resetFilters}
             className={cn(
-              "grid size-6.5 place-items-center rounded-md border transition-all duration-150 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "grid size-6.5 place-items-center rounded-md bg-transparent transition-colors duration-150 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeFilterCount > 0
-                ? "border-border bg-secondary text-foreground cursor-pointer hover:border-foreground/40"
-                : "border-transparent bg-transparent text-muted-foreground/30 cursor-not-allowed",
+                ? "text-foreground cursor-pointer hover:opacity-75"
+                : "text-muted-foreground/30 cursor-not-allowed",
             )}
           >
             <RotateCcw

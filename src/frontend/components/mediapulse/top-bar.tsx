@@ -392,7 +392,7 @@ export function TopBar({
             onClick={(e) => onToggleTheme(e)}
             aria-label={isDark ? t.themeLight : t.themeDark}
             title={isDark ? t.themeLight : t.themeDark}
-            className="inline-flex h-9 w-[124px] shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-medium text-foreground transition-colors duration-200 ease-in-out cursor-pointer hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-9 min-w-[124px] shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-medium text-foreground transition-colors duration-200 ease-in-out cursor-pointer hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {/* Blur-effect icon swap slot */}
             <span
@@ -417,8 +417,8 @@ export function TopBar({
               />
             </span>
 
-            <span className="w-[74px] text-center font-mono text-[11px] font-medium tracking-tight whitespace-nowrap">
-              {isDark ? "Dark Mode" : "Light Mode"}
+            <span className="min-w-[74px] text-center font-mono text-[11px] font-medium tracking-tight whitespace-nowrap">
+              {isDark ? t.themeDarkLabel : t.themeLightLabel}
             </span>
           </button>
 

@@ -6,7 +6,7 @@ mkdir -p submission
 git log --pretty=format:"%h | %ad | %an | %s" --date=short --stat \
   > submission/git_history.txt
 
-npx --yes repomix \
+npm exec --yes --package=repomix@1.19.0 -- repomix \
   --output submission/repo_bundle.txt \
   --ignore ".env,.venv,node_modules,.next,submission/**"
 
