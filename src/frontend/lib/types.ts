@@ -368,17 +368,134 @@ export const AWARD_FILTER_ITEMS: Record<
     { id: "bafta", slug: "bafta", label: "BAFTA Film Ödülleri" },
     { id: "golden_globe", slug: "golden_globe", label: "Altın Küre Ödülleri" },
     { id: "venice", slug: "venice", label: "Venedik Film Festivali" },
+    { id: "altin_portakal", slug: "altin_portakal", label: "Antalya Altın Portakal" },
+    { id: "berlin", slug: "berlin", label: "Berlin Film Festivali" },
+    { id: "cesar", slug: "cesar", label: "César Ödülleri" },
+    { id: "goya", slug: "goya", label: "Goya Ödülleri" },
+    { id: "japan_academy", slug: "japan_academy", label: "Japonya Akademi Ödülleri" },
+    { id: "blue_dragon", slug: "blue_dragon", label: "Blue Dragon Film Ödülleri" },
+    { id: "filmfare", slug: "filmfare", label: "Filmfare Ödülleri" },
   ],
   series: [
     { id: "emmy", slug: "emmy", label: "Primetime Emmy Ödülleri" },
     { id: "golden_globe", slug: "golden_globe", label: "Altın Küre Ödülleri" },
     { id: "bafta", slug: "bafta", label: "BAFTA Televizyon Ödülleri" },
+    { id: "altin_kelebek", slug: "altin_kelebek", label: "Altın Kelebek Ödülleri" },
+    { id: "berlin", slug: "berlin", label: "Berlinale Dizi Seçkisi" },
+    { id: "cesar", slug: "cesar", label: "Fransa TV Ödülleri" },
+    { id: "goya", slug: "goya", label: "İspanya TV Seçkisi" },
+    { id: "japan_academy", slug: "japan_academy", label: "Japonya Dizi Ödülleri" },
+    { id: "blue_dragon", slug: "blue_dragon", label: "Blue Dragon Dizi Ödülleri" },
+    { id: "filmfare", slug: "filmfare", label: "Filmfare OTT Ödülleri" },
   ],
   game: [
     { id: "goty", slug: "goty", label: "The Game Awards (Yılın Oyunu)" },
     { id: "bafta", slug: "bafta", label: "BAFTA Oyun Ödülleri" },
+    { id: "kristal_piksel", slug: "kristal_piksel", label: "Kristal Piksel Ödülleri" },
+    { id: "golden_joystick", slug: "golden_joystick", label: "Golden Joystick Ödülleri" },
+    { id: "japan_academy", slug: "japan_academy", label: "Japan Game Awards" },
   ],
 };
+
+const REGION_AWARD_IDS: Record<
+  Category,
+  Partial<Record<RegionCode, string[]>>
+> = {
+  movie: {
+    TR: ["altin_portakal", "oscar", "cannes", "venice", "bafta"],
+    AZ: ["altin_portakal", "oscar", "cannes", "berlin", "venice"],
+    FR: ["cannes", "cesar", "oscar", "venice", "bafta"],
+    BE: ["cannes", "cesar", "berlin", "oscar", "bafta"],
+    DE: ["berlin", "oscar", "cannes", "venice", "bafta"],
+    AT: ["berlin", "oscar", "cannes", "venice", "bafta"],
+    CH: ["berlin", "cannes", "cesar", "venice", "oscar"],
+    IT: ["venice", "oscar", "cannes", "berlin", "bafta"],
+    ES: ["goya", "oscar", "cannes", "venice", "golden_globe"],
+    MX: ["goya", "oscar", "cannes", "golden_globe", "venice"],
+    AR: ["goya", "oscar", "cannes", "venice", "golden_globe"],
+    CL: ["goya", "oscar", "cannes", "venice", "golden_globe"],
+    PT: ["goya", "cannes", "berlin", "oscar", "venice"],
+    GB: ["bafta", "oscar", "cannes", "golden_globe", "venice"],
+    AU: ["bafta", "oscar", "golden_globe", "cannes", "venice"],
+    NZ: ["bafta", "oscar", "golden_globe", "cannes", "venice"],
+    JP: ["japan_academy", "oscar", "cannes", "venice", "berlin"],
+    KR: ["blue_dragon", "oscar", "cannes", "venice", "golden_globe"],
+    IN: ["filmfare", "oscar", "bafta", "cannes", "golden_globe"],
+    US: ["oscar", "golden_globe", "bafta", "cannes", "venice"],
+    CA: ["oscar", "golden_globe", "cannes", "bafta", "cesar"],
+  },
+  series: {
+    TR: ["altin_kelebek", "emmy", "golden_globe", "bafta"],
+    AZ: ["altin_kelebek", "emmy", "golden_globe", "bafta"],
+    GB: ["bafta", "emmy", "golden_globe"],
+    AU: ["bafta", "emmy", "golden_globe"],
+    NZ: ["bafta", "emmy", "golden_globe"],
+    FR: ["cesar", "emmy", "golden_globe", "bafta"],
+    BE: ["cesar", "emmy", "golden_globe", "bafta"],
+    DE: ["berlin", "emmy", "golden_globe", "bafta"],
+    AT: ["berlin", "emmy", "golden_globe", "bafta"],
+    CH: ["berlin", "cesar", "emmy", "golden_globe"],
+    ES: ["goya", "emmy", "golden_globe"],
+    MX: ["goya", "emmy", "golden_globe"],
+    AR: ["goya", "emmy", "golden_globe"],
+    CL: ["goya", "emmy", "golden_globe"],
+    JP: ["japan_academy", "emmy", "golden_globe"],
+    KR: ["blue_dragon", "emmy", "golden_globe"],
+    IN: ["filmfare", "emmy", "golden_globe", "bafta"],
+    US: ["emmy", "golden_globe", "bafta"],
+  },
+  game: {
+    TR: ["kristal_piksel", "goty", "bafta"],
+    AZ: ["kristal_piksel", "goty", "bafta"],
+    GB: ["bafta", "golden_joystick", "goty"],
+    AU: ["bafta", "golden_joystick", "goty"],
+    NZ: ["bafta", "golden_joystick", "goty"],
+    JP: ["japan_academy", "goty", "bafta"],
+    US: ["goty", "golden_joystick", "bafta"],
+    CA: ["goty", "golden_joystick", "bafta"],
+  },
+};
+
+export function getAwardsForRegion(
+  category: Category,
+  region: RegionCode,
+): { id: string; slug: string; label: string }[] {
+  const byId = new Map(
+    AWARD_FILTER_ITEMS[category].map((item) => [item.id, item]),
+  );
+  const defaultIds: Record<Category, string[]> = {
+    movie: ["oscar", "cannes", "bafta", "golden_globe", "venice"],
+    series: ["emmy", "golden_globe", "bafta"],
+    game: ["goty", "bafta", "golden_joystick"],
+  };
+  const europeBerlin = new Set<RegionCode>([
+    "NL",
+    "PL",
+    "CZ",
+    "HU",
+    "RO",
+    "UA",
+    "SE",
+    "NO",
+    "DK",
+    "FI",
+    "GR",
+  ]);
+  const ids =
+    REGION_AWARD_IDS[category][region] ??
+    (category !== "game" && europeBerlin.has(region)
+      ? category === "movie"
+        ? ["berlin", "cannes", "oscar", "venice", "bafta"]
+        : ["berlin", "emmy", "golden_globe", "bafta"]
+      : defaultIds[category]);
+
+  return ids
+    .map((id) => byId.get(id))
+    .filter(
+      (item): item is { id: string; slug: string; label: string } =>
+        Boolean(item),
+    );
+}
 
 export const GENRE_IDS_BY_CATEGORY: Record<Category, string[]> = {
   movie: [

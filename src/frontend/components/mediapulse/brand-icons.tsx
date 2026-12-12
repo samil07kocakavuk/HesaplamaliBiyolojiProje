@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Trophy } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -274,7 +274,7 @@ export function AwardIcon({
   slug: string;
   className?: string;
 }) {
-  const award = AWARD_LOGO_ASSETS[slug] ?? AWARD_LOGO_ASSETS.goty;
+  const award = AWARD_LOGO_ASSETS[slug];
   return (
     <span
       aria-hidden="true"
@@ -283,12 +283,16 @@ export function AwardIcon({
         className,
       )}
     >
-      <img
-        src={award.src}
-        alt=""
-        loading="lazy"
-        className={cn("object-contain", award.imgClass ?? "h-4 w-4")}
-      />
+      {award ? (
+        <img
+          src={award.src}
+          alt=""
+          loading="lazy"
+          className={cn("object-contain", award.imgClass ?? "h-4 w-4")}
+        />
+      ) : (
+        <Trophy className="h-3.5 w-3.5 text-mixed" />
+      )}
     </span>
   );
 }

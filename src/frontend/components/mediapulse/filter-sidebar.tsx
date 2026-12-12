@@ -15,9 +15,9 @@ import {
 } from "@/components/mediapulse/brand-icons";
 import { UI_TEXT, awardFullLabel, genreLabel } from "@/lib/i18n";
 import {
-  AWARD_FILTER_ITEMS,
   GENRE_IDS_BY_CATEGORY,
   PAGE_SIZE_OPTIONS,
+  getAwardsForRegion,
   getProvidersForRegion,
   type Category,
   type FilterState,
@@ -392,8 +392,8 @@ export function FilterSidebar({
         <span className="block text-[11px] font-semibold tracking-wide text-muted-foreground">
           {t.awards}
         </span>
-        <div key={category} className="grid grid-cols-1 gap-1.5">
-          {AWARD_FILTER_ITEMS[category].map((aw, idx) => {
+        <div key={`${category}:${region}`} className="grid grid-cols-1 gap-1.5">
+          {getAwardsForRegion(category, region).map((aw, idx) => {
             const active = filters.award === aw.id;
             const fullTitle = awardFullLabel(category, aw.id, language);
             return (

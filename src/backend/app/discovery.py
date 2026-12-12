@@ -321,7 +321,120 @@ AWARD_POOLS: dict[str, dict[Category, list[int]]] = {
             632470, 546560, 374320, 1091500, 2358720, 413150, 367520,
         ],
     },
+    "altin_portakal": {
+        "movie": [
+            269049, 483877, 78222, 884184, 845996, 168530, 16000, 14019,
+            334543, 478051, 28121, 533814,
+        ],
+        "series": [],
+        "game": [],
+    },
+    "altin_kelebek": {
+        "movie": [],
+        "series": [
+            79595, 31510, 41251, 15861, 37421, 37690, 131837, 212217,
+            112457, 134949,
+        ],
+        "game": [],
+    },
+    "kristal_piksel": {
+        "movie": [],
+        "series": [],
+        "game": [261550, 48700, 2378620, 2670630, 17300, 108800, 1721850],
+    },
+    "berlin": {
+        "movie": [
+            129, 426426, 269049, 637, 157336, 467244, 792307, 475557,
+            376867, 194662,
+        ],
+        "series": [70523, 66732, 65494, 87108],
+        "game": [],
+    },
+    "cesar": {
+        "movie": [
+            915935, 194, 77338, 334543, 496243, 1064213, 11216, 152532,
+        ],
+        "series": [96677, 79460, 61663, 76479],
+        "game": [],
+    },
+    "goya": {
+        "movie": [1417, 1366, 25376, 426426, 75780, 915935],
+        "series": [71446, 76669, 93405, 1396],
+        "game": [],
+    },
+    "japan_academy": {
+        "movie": [129, 372058, 12477, 128, 4935, 76203, 976893, 615457],
+        "series": [1429, 37854, 136315, 95479, 110316],
+        "game": [1245620, 814380, 1446780, 1593500, 1687950, 1817070],
+    },
+    "blue_dragon": {
+        "movie": [496243, 670, 396535, 290098, 11423, 158445],
+        "series": [93405, 112888, 135157, 70593, 136283],
+        "game": [],
+    },
+    "filmfare": {
+        "movie": [20453, 350312, 26022, 496243, 579974, 811941],
+        "series": [81154, 96574, 79744, 114410],
+        "game": [],
+    },
+    "golden_joystick": {
+        "movie": [],
+        "series": [],
+        "game": [
+            1086940, 1245620, 292030, 1174180, 1091500, 1145360, 413150,
+            367520,
+        ],
+    },
 }
+
+
+def _primary_award_for_region(category: Category, region: str) -> str:
+    reg = (region or "TR").upper()
+    if category == "movie":
+        if reg in {"TR", "AZ"}:
+            return "altin_portakal"
+        if reg in {"FR", "BE"}:
+            return "cannes"
+        if reg in {"DE", "AT", "CH", "NL", "PL", "CZ", "HU", "RO", "UA"}:
+            return "berlin"
+        if reg == "IT":
+            return "venice"
+        if reg in {"ES", "MX", "AR", "CL", "PT"}:
+            return "goya"
+        if reg in {"GB", "AU", "NZ", "ZA", "SG"}:
+            return "bafta"
+        if reg == "JP":
+            return "japan_academy"
+        if reg == "KR":
+            return "blue_dragon"
+        if reg == "IN":
+            return "filmfare"
+        return "oscar"
+    if category == "series":
+        if reg in {"TR", "AZ"}:
+            return "altin_kelebek"
+        if reg in {"GB", "AU", "NZ", "ZA", "SG"}:
+            return "bafta"
+        if reg in {"FR", "BE", "CH"}:
+            return "cesar"
+        if reg in {"DE", "AT", "NL", "PL", "CZ", "HU", "RO", "UA"}:
+            return "berlin"
+        if reg in {"ES", "MX", "AR", "CL", "PT"}:
+            return "goya"
+        if reg == "JP":
+            return "japan_academy"
+        if reg == "KR":
+            return "blue_dragon"
+        if reg == "IN":
+            return "filmfare"
+        return "emmy"
+    if reg in {"TR", "AZ"}:
+        return "kristal_piksel"
+    if reg in {"GB", "AU", "NZ", "ZA", "SG"}:
+        return "bafta"
+    if reg == "JP":
+        return "japan_academy"
+    return "goty"
 
 PROVIDER_DEEP_LINKS: dict[str, tuple[str, str]] = {
     "netflix": ("Netflix", "https://www.netflix.com/search?q={q}"),
@@ -987,7 +1100,9 @@ async def _build_movie_shelves(
             (1, 2),
         ),
     ]
-    award_task = _resolve_award_pool("oscar", "movie", language, tmdb, steam)
+    award_task = _resolve_award_pool(
+        _primary_award_for_region("movie", reg), "movie", language, tmdb, steam
+    )
     endpoint_tasks = [
         _tmdb_endpoint_items(
             tmdb,
@@ -1075,7 +1190,9 @@ async def _build_series_shelves(
             (1, 2),
         ),
     ]
-    award_task = _resolve_award_pool("emmy", "series", language, tmdb, steam)
+    award_task = _resolve_award_pool(
+        _primary_award_for_region("series", reg), "series", language, tmdb, steam
+    )
     endpoint_tasks = [
         _tmdb_endpoint_items(
             tmdb,
@@ -1105,11 +1222,13 @@ async def _build_series_shelves(
 
 
 async def _build_game_shelves(
-    tmdb: TMDBClient, steam: SteamClient, language: str
+    tmdb: TMDBClient, steam: SteamClient, language: str, region: str = "TR"
 ) -> list[Shelf]:
     tasks = (
         steam._top_list("top100in2weeks"),
-        _resolve_award_pool("goty", "game", language, tmdb, steam),
+        _resolve_award_pool(
+            _primary_award_for_region("game", region), "game", language, tmdb, steam
+        ),
         steam._top_list("top100forever"),
         _steam_genre_list(steam, "Indie"),
         _steam_genre_list(steam, "RPG"),
@@ -1185,7 +1304,7 @@ async def get_shelves(
         elif category == "series":
             shelves = await _build_series_shelves(tmdb, steam, language, reg)
         else:
-            shelves = await _build_game_shelves(tmdb, steam, language)
+            shelves = await _build_game_shelves(tmdb, steam, language, reg)
     except (TMDBError, SteamError, httpx.HTTPError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
