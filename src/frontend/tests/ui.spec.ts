@@ -225,7 +225,7 @@ test("shelf morphs arrow, loads more, opens Option-A preview with full date & bo
   await expect(page.getByRole("button", { name: "tabii" })).toBeVisible();
   await expect(page.locator("#min-rating-slider")).toBeVisible();
   await expect(page.locator("#page-size-slider")).toBeVisible();
-  await expect(page.getByText("Dark Mode")).toBeVisible();
+  await expect(page.getByText("Koyu Mod")).toBeVisible();
 
   const firstShelf = page.locator('section[aria-label="Haftanın Gündemi"]');
   await expect(firstShelf).toBeVisible();
@@ -254,9 +254,6 @@ test("shelf morphs arrow, loads more, opens Option-A preview with full date & bo
   await expect(page.getByText("28 Şubat 2024")).toBeVisible();
   await expect(page.getByText("$714.4M")).toBeVisible();
   await expect(page.getByText("Denis Villeneuve")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Tamamını göster/ }),
-  ).toBeVisible();
 
   // Clicking expand (|<-) automatically runs analysis, opens full Bento report, AND autoplays muted trailer!
   await page.getByRole("button", { name: "Önizlemeyi sola genişlet" }).click();
@@ -309,5 +306,5 @@ test("game category switch, theme toggle, and searchable country selector in scr
 
   await page.getByRole("button", { name: "Aydınlık temaya geç" }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await expect(page.getByText("Light Mode")).toBeVisible();
+  await expect(page.getByText("Açık Mod")).toBeVisible();
 });

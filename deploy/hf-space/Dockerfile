@@ -16,7 +16,7 @@ WORKDIR $HOME/app
 
 RUN git clone --depth 1 https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje.git .
 
-RUN pip install --no-cache-dir --user -r src/backend/requirements.txt
+RUN pip install --no-cache-dir --user --only-binary :all: -r src/backend/requirements.txt
 
 EXPOSE 7860
 

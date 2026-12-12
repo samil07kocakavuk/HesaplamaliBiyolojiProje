@@ -1576,7 +1576,7 @@ async def discover_media(
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
     language: SupportedLanguage = Query(default="tr"),
     region: str = Query(default="TR", min_length=2, max_length=2),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=5000),
     limit: int = Query(default=24, ge=1, le=60),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
@@ -2307,7 +2307,6 @@ async def preview_media(
         raise HTTPException(status_code=400, detail="Geçersiz medya kimliği.")
 
     reg = region.upper()
-    source = "steam" if category == "game" else "tmdb"
     cache_key = (category, external_id, language, reg)
     now = time.monotonic()
     cached_meta = _preview_meta_cache.get(cache_key)
@@ -2929,7 +2928,7 @@ async def preview_media(
 
     cached_analysis_resp: AnalysisResponse | None = None
     try:
-        existing_item = await get_media_item(session, category, source, external_id)
+        existing_item = await get_media_item(session, category, external_id)
         if existing_item is not None:
             cached_row = await get_cached_analysis(
                 session,

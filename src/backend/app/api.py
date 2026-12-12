@@ -161,7 +161,7 @@ async def search_media(
 @router.get("/catalog", response_model=CatalogPage)
 async def catalog(
     category: Category = Query(...),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=5000),
     limit: int = Query(default=30, ge=1, le=60),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
