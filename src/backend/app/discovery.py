@@ -1719,7 +1719,9 @@ async def discover_media(
     async with state.lock:
         empty_pages = 0
         if category in {"movie", "series"}:
-            while len(state.items) < target and not state.exhausted:
+            for _ in range(200):
+                if len(state.items) >= target or state.exhausted:
+                    break
                 try:
                     page_items = await _fetch_tmdb_discover_page(
                         tmdb,
@@ -1755,7 +1757,9 @@ async def discover_media(
                 if empty_pages >= 2 or state.next_page > 200:
                     state.exhausted = True
         else:
-            while len(state.items) < target and not state.exhausted:
+            for _ in range(40):
+                if len(state.items) >= target or state.exhausted:
+                    break
                 try:
                     effective_game_genre = genre.strip().split(",")[0].strip()
                     if not effective_game_genre and shelf.strip() in {

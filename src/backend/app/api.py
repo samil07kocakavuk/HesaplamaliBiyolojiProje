@@ -176,7 +176,9 @@ async def catalog(
     async with state.lock:
         empty_pages = 0
         if category in {"movie", "series"}:
-            while len(state.items) < target and not state.exhausted:
+            for _ in range(200):
+                if len(state.items) >= target or state.exhausted:
+                    break
                 try:
                     page = await tmdb.popular_page(
                         category, state.next_tmdb_page
@@ -199,7 +201,9 @@ async def catalog(
                 if empty_pages >= 2 or state.next_tmdb_page > 500:
                     state.exhausted = True
         else:
-            while len(state.items) < target and not state.exhausted:
+            for _ in range(100):
+                if len(state.items) >= target or state.exhausted:
+                    break
                 failed = False
                 try:
                     page = await steam.catalog_page(state.next_steam_page)
