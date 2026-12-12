@@ -165,7 +165,7 @@ export function CommunityVerdictCard({
             </strong>
             {overallScore ? (
               <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-                ★ {overallScore}/10
+                ★ {overallScore}/10 ({category === "game" ? "Steam" : "TMDB"})
               </span>
             ) : null}
           </div>

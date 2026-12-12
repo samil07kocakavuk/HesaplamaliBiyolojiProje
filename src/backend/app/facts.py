@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field
 
 
@@ -14,6 +16,50 @@ class MediaFacts(BaseModel):
     hltb_main_hours: float | None = None
     hltb_extra_hours: float | None = None
     hltb_completionist_hours: float | None = None
+
+
+_AGE_RATING_MAP: dict[str, str] = {
+    "g": "0+",
+    "u": "0+",
+    "tv-g": "0+",
+    "tv-y": "0+",
+    "genel izleyici": "0+",
+    "genel": "0+",
+    "all": "0+",
+    "pg": "7+",
+    "tv-pg": "7+",
+    "tv-y7": "7+",
+    "tv-y7-fv": "7+",
+    "pg-13": "13+",
+    "tv-14": "14+",
+    "r": "17+",
+    "nc-17": "18+",
+    "tv-ma": "18+",
+    "r18": "18+",
+    "esrb ec": "0+",
+    "esrb e": "0+",
+    "esrb e10+": "10+",
+    "esrb e10": "10+",
+    "esrb t": "13+",
+    "esrb m": "17+",
+    "esrb ao": "18+",
+}
+
+
+def normalize_age_rating(raw: str) -> str:
+    cleaned = raw.strip()
+    if not cleaned:
+        return ""
+    lowered = cleaned.casefold()
+    if lowered in {"nr", "ur", "unrated", "not rated", "n/a"}:
+        return ""
+    if lowered in _AGE_RATING_MAP:
+        return _AGE_RATING_MAP[lowered]
+    match = re.search(r"(\d{1,2})", cleaned)
+    if match:
+        age = int(match.group(1))
+        return f"{age}+"
+    return ""
 
 
 def age_reason_fallback(rating: str) -> str:

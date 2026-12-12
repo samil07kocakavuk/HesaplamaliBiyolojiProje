@@ -6,7 +6,7 @@ from typing import Any, Literal
 import httpx
 
 from ..config import Settings
-from ..facts import MediaFacts, age_reason_fallback
+from ..facts import MediaFacts, age_reason_fallback, normalize_age_rating
 from ..models import Comment, Media, is_released
 from ..text import clean_text
 
@@ -288,6 +288,7 @@ class TMDBClient:
                 if streaming:
                     break
 
+        age_rating = normalize_age_rating(age_rating)
         if age_rating and not age_reasons:
             fallback = age_reason_fallback(age_rating)
             if fallback:

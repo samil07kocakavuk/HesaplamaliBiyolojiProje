@@ -524,6 +524,73 @@ async def summarize(
         usage["model_used"] = model
         return analysis, usage
 
+
+_KEYWORD_TRANSLATION_CACHE: dict[tuple[str, tuple[str, ...]], list[str]] = {}
+_MAX_KEYWORD_CACHE = 500
+
+
+async def translate_keywords(
+    http: httpx.AsyncClient,
+    settings: Settings,
+    keywords: list[str],
+    language: str,
+) -> list[str]:
+    """Translate theme/feature keywords into the requested target language."""
+    if not keywords or language == "English" or not settings.gemini_api_key:
+        return keywords
+
+    cache_key = (language, tuple(keywords))
+    cached = _KEYWORD_TRANSLATION_CACHE.get(cache_key)
+    if cached is not None:
+        return list(cached)
+
+    prompt = (
+        f"Translate these film/series/game theme tags into {language}. "
+        "Keep each tag concise (1-4 words) and natural. "
+        "Return ONLY a JSON array of strings in the exact same order and length:\n"
+        f"{json.dumps(keywords, ensure_ascii=False)}"
+    )
+    fallbacks = [
+        model.strip()
+        for model in settings.gemini_fallback_models.split(",")
+        if model.strip()
+    ]
+    models = list(dict.fromkeys([settings.gemini_model, *fallbacks]))
+
+    for model in models:
+        try:
+            response = await http.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                params={"key": settings.gemini_api_key},
+                json={
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "responseMimeType": "application/json",
+                        "temperature": 0.1,
+                        "thinkingConfig": {"thinkingLevel": "minimal"},
+                    },
+                },
+            )
+            if response.status_code in {404, 429, 503}:
+                continue
+            response.raise_for_status()
+            data = response.json()
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(text)
+            if (
+                isinstance(parsed, list)
+                and len(parsed) == len(keywords)
+                and all(isinstance(item, str) and item.strip() for item in parsed)
+            ):
+                translated = [item.strip() for item in parsed]
+                if len(_KEYWORD_TRANSLATION_CACHE) >= _MAX_KEYWORD_CACHE:
+                    _KEYWORD_TRANSLATION_CACHE.clear()
+                _KEYWORD_TRANSLATION_CACHE[cache_key] = translated
+                return list(translated)
+        except Exception:  # noqa: BLE001
+            continue
+    return keywords
+
     if last_response is not None:
         last_response.raise_for_status()
     raise AnalysisError("Gemini için kullanılabilir model bulunamadı.")

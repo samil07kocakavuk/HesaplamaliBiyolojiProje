@@ -315,7 +315,7 @@ export function PreviewPanel({
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono font-semibold text-[#ededeb] tabular-nums">
-                                ★ {preview.score}
+                                ★ {preview.score} ({selected.source === "steam" ? "Steam" : "TMDB"})
                               </span>
                             </>
                           )}
@@ -464,17 +464,16 @@ export function PreviewPanel({
                     </div>
                   )}
 
-                {facts?.age_rating && (
-                  <div className="space-y-0.5">
-                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                      <ShieldAlert className="size-3" aria-hidden="true" />
-                      {t.ageRating}
-                    </span>
-                    <strong className="block font-mono font-medium text-foreground">
-                      {facts.age_rating}
-                    </strong>
-                  </div>
-                )}
+                <div className="space-y-0.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <ShieldAlert className="size-3" aria-hidden="true" />
+                    {t.ageRating}
+                  </span>
+                  <strong className="block font-mono font-medium text-foreground">
+                    {facts?.age_rating ||
+                      (language === "tr" ? "Belirtilmemiş" : "Not specified")}
+                  </strong>
+                </div>
 
                 {preview.revenue ? (
                   <div className="space-y-0.5">

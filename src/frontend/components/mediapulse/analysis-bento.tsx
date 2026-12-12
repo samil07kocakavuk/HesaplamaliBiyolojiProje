@@ -251,11 +251,10 @@ export function ExpandedMediaHero({
                 );
               })}
 
-              {facts?.age_rating && (
-                <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground">
-                  {facts.age_rating}
-                </span>
-              )}
+              <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                {facts?.age_rating ||
+                  (language === "tr" ? "Yaş belirtilmemiş" : "Age N/A")}
+              </span>
 
               {preview?.metacritic_score && (
                 <span className="rounded-md border border-positive/40 bg-positive/12 px-2 py-0.5 font-mono text-[11px] font-bold text-positive">
@@ -329,7 +328,8 @@ export function ExpandedMediaHero({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-mono font-semibold text-foreground tabular-nums">
-                    ★ {preview.score}
+                    ★ {preview.score}/10 ·{" "}
+                    {selected.source === "steam" ? "Steam" : "TMDB"}
                     {preview.vote_count ? (
                       <span className="font-normal text-muted-foreground">
                         ({preview.vote_count.toLocaleString()} {dl.votesCount})

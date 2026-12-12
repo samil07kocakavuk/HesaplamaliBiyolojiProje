@@ -665,7 +665,7 @@ async def test_steam_facts_include_age_reasons_and_steam() -> None:
         facts = await client.facts(1245620)
 
     assert facts.genres == ["Action", "RPG"]
-    assert facts.age_rating == "PEGI 16"
+    assert facts.age_rating == "16+"
     assert "Violence" in facts.age_reasons
     assert "In-Game Purchases" in facts.age_reasons
     assert facts.streaming_services == ["Steam"]

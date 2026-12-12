@@ -15,8 +15,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .analysis import Analysis
+from .analysis import Analysis, translate_keywords
 from .api import (
+    LANGUAGE_NAMES,
     PROMPT_VERSION,
     AnalysisResponse,
     CatalogPage,
@@ -2927,6 +2928,12 @@ async def preview_media(
             raise HTTPException(
                 status_code=502, detail=f"Medya önizlemesi alınamadı: {exc}"
             ) from exc
+
+        if meta.get("keywords") and language != "en":
+            target_lang = LANGUAGE_NAMES.get(language, "English")
+            meta["keywords"] = await translate_keywords(
+                tmdb.http, settings, meta["keywords"], target_lang
+            )
 
         _preview_meta_cache[cache_key] = (now, meta)
 

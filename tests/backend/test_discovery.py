@@ -304,3 +304,65 @@ async def test_shelves_dedupe_suggest_awards_and_rich_preview() -> None:
     assert prev_body["directors"][0]["name"] == "Denis Villeneuve"
     assert prev_body["cast"][0]["name"] == "Timothée Chalamet"
     assert {p["slug"] for p in prev_body["watch_providers"]} == {"netflix", "prime"}
+
+
+@pytest.mark.asyncio
+async def test_translate_keywords_localizes_and_caches() -> None:
+    from src.backend.app.analysis import _KEYWORD_TRANSLATION_CACHE, translate_keywords
+
+    _KEYWORD_TRANSLATION_CACHE.clear()
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": '["zaman yolculuğu", "yapay zeka", "distopya"]'
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    settings = Settings(gemini_api_key="test", gemini_model="gemini-test")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        translated = await translate_keywords(
+            http, settings, ["time travel", "artificial intelligence", "dystopia"], "Turkish"
+        )
+        cached = await translate_keywords(
+            http, settings, ["time travel", "artificial intelligence", "dystopia"], "Turkish"
+        )
+        english = await translate_keywords(
+            http, settings, ["time travel", "artificial intelligence", "dystopia"], "English"
+        )
+
+    assert translated == ["zaman yolculuğu", "yapay zeka", "distopya"]
+    assert cached == ["zaman yolculuğu", "yapay zeka", "distopya"]
+    assert english == ["time travel", "artificial intelligence", "dystopia"]
+    assert calls == 1
+
+
+@pytest.mark.asyncio
+async def test_translate_keywords_fallbacks_on_error() -> None:
+    from src.backend.app.analysis import _KEYWORD_TRANSLATION_CACHE, translate_keywords
+
+    _KEYWORD_TRANSLATION_CACHE.clear()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "boom"})
+
+    settings = Settings(gemini_api_key="test", gemini_model="gemini-test")
+    original = ["space", "survival"]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        result = await translate_keywords(http, settings, original, "Turkish")
+
+    assert result == original
