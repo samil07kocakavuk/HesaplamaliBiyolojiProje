@@ -67,6 +67,7 @@ export default function HomePage() {
   // Selection, Floating Preview & Auto-Analyzing Leftward Expansion
   const [selected, setSelected] = useState<Media | null>(null);
   const [originShelf, setOriginShelf] = useState<{
+    id?: string;
     title: string;
     items: Media[];
   } | null>(null);
@@ -226,6 +227,103 @@ export default function HomePage() {
 
   const isGridMode =
     Boolean(submittedQuery) || activeFilterCount > 0 || Boolean(activeShelfGrid);
+
+  const viewKey = selected
+    ? isExpanded
+      ? `expanded:${selected.category}:${selected.external_id}`
+      : `preview:${selected.category}:${selected.external_id}`
+    : isGridMode
+      ? "grid"
+      : "home";
+  const prevViewKeyRef = useRef<string | null>(null);
+  const isPoppingHistoryRef = useRef(false);
+
+  useEffect(() => {
+    if (prevViewKeyRef.current === null) {
+      window.history.replaceState({ mpView: viewKey }, "");
+      prevViewKeyRef.current = viewKey;
+      return;
+    }
+    if (viewKey === prevViewKeyRef.current) return;
+    prevViewKeyRef.current = viewKey;
+
+    if (isPoppingHistoryRef.current) {
+      isPoppingHistoryRef.current = false;
+      return;
+    }
+    if (viewKey !== "home") {
+      window.history.pushState(
+        {
+          mpView: viewKey,
+          category,
+          selected,
+          isExpanded,
+          filters,
+          submittedQuery,
+          activeShelfGrid,
+        },
+        "",
+      );
+    }
+  }, [
+    viewKey,
+    category,
+    selected,
+    isExpanded,
+    filters,
+    submittedQuery,
+    activeShelfGrid,
+  ]);
+
+  useEffect(() => {
+    function handlePopState(event: PopStateEvent) {
+      const st = event.state as {
+        mpView?: string;
+        category?: Category;
+        selected?: Media | null;
+        isExpanded?: boolean;
+        filters?: FilterState;
+        submittedQuery?: string;
+        activeShelfGrid?: { id: string; title: string } | null;
+      } | null;
+
+      isPoppingHistoryRef.current = true;
+
+      if (!st || !st.mpView || st.mpView === "home") {
+        cancelAnalysis();
+        setIsExpanded(false);
+        setSelected(null);
+        setQuery("");
+        setSubmittedQuery("");
+        setFilters(DEFAULT_FILTERS);
+        setActiveShelfGrid(null);
+        return;
+      }
+
+      if (st.category) {
+        setCategory(st.category);
+      }
+
+      if (st.mpView.startsWith("expanded:") && st.selected) {
+        setSelected(st.selected);
+        setIsExpanded(true);
+      } else if (st.mpView.startsWith("preview:") && st.selected) {
+        setIsExpanded(false);
+        setSelected(st.selected);
+      } else if (st.mpView === "grid") {
+        cancelAnalysis();
+        setIsExpanded(false);
+        setSelected(null);
+        setFilters(st.filters ?? DEFAULT_FILTERS);
+        setSubmittedQuery(st.submittedQuery ?? "");
+        setQuery(st.submittedQuery ?? "");
+        setActiveShelfGrid(st.activeShelfGrid ?? null);
+      }
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   // Load Curated Region- & Language-Aware Shelves
   useEffect(() => {
@@ -439,6 +537,29 @@ export default function HomePage() {
     }
   }
 
+  const prevAnalysisLangRef = useRef<SupportedLanguage>(language);
+
+  useEffect(() => {
+    if (prevAnalysisLangRef.current === language) return;
+    prevAnalysisLangRef.current = language;
+    if (selected && analysis) {
+      void runAnalysis(selected);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language]);
+
+  useEffect(() => {
+    if (!originShelf?.id) return;
+    const matched = shelves.find((sh) => sh.id === originShelf.id);
+    if (matched) {
+      setOriginShelf({
+        id: matched.id,
+        title: matched.title,
+        items: matched.items,
+      });
+    }
+  }, [shelves, originShelf?.id]);
+
   function handleToggleExpand() {
     setIsExpanded((prev) => {
       const next = !prev;
@@ -451,7 +572,7 @@ export default function HomePage() {
 
   function selectMediaItem(
     item: Media,
-    sourceShelf?: { title: string; items: Media[] },
+    sourceShelf?: { id?: string; title: string; items: Media[] },
   ) {
     if (sourceShelf && sourceShelf.items.length > 0) {
       setOriginShelf(sourceShelf);
@@ -1196,6 +1317,7 @@ export default function HomePage() {
                             disabled={false}
                             onSelectMedia={(item, sh) =>
                               selectMediaItem(item, {
+                                id: sh.id,
                                 title: sh.title,
                                 items: sh.items,
                               })
