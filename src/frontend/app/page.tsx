@@ -92,6 +92,8 @@ export default function HomePage() {
   const analysisAbortRef = useRef<AbortController | null>(null);
   const [shelvesReloadTick, setShelvesReloadTick] = useState(0);
   const [previewReloadTick, setPreviewReloadTick] = useState(0);
+  const [stageExiting, setStageExiting] = useState(false);
+  const stageTimerRef = useRef<number | null>(null);
 
   const t = UI_TEXT[language];
 
@@ -495,27 +497,45 @@ export default function HomePage() {
     setError(null);
   }
 
+  function runStageTransition(apply: () => void) {
+    if (stageTimerRef.current !== null) {
+      window.clearTimeout(stageTimerRef.current);
+    }
+    setStageExiting(true);
+    stageTimerRef.current = window.setTimeout(() => {
+      apply();
+      setStageExiting(false);
+      stageTimerRef.current = null;
+    }, 220);
+  }
+
   function updateFilters(patch: Partial<FilterState>) {
-    setFilters((prev) => ({ ...prev, ...patch }));
+    runStageTransition(() => {
+      setFilters((prev) => ({ ...prev, ...patch }));
+    });
   }
 
   function resetFilters() {
-    setFilters(DEFAULT_FILTERS);
-    setActiveShelfGrid(null);
+    runStageTransition(() => {
+      setFilters(DEFAULT_FILTERS);
+      setActiveShelfGrid(null);
+    });
   }
 
   function resetAll() {
     cancelAnalysis();
-    setQuery("");
-    setSubmittedQuery("");
-    setFilters(DEFAULT_FILTERS);
-    setActiveShelfGrid(null);
-    setSelected(null);
-    setOriginShelf(null);
-    setIsExpanded(false);
-    setPreview(null);
-    setAnalysis(null);
-    setError(null);
+    runStageTransition(() => {
+      setQuery("");
+      setSubmittedQuery("");
+      setFilters(DEFAULT_FILTERS);
+      setActiveShelfGrid(null);
+      setSelected(null);
+      setOriginShelf(null);
+      setIsExpanded(false);
+      setPreview(null);
+      setAnalysis(null);
+      setError(null);
+    });
   }
 
   function handleSearchSubmit(event: React.FormEvent) {
@@ -524,6 +544,8 @@ export default function HomePage() {
     if (!trimmed) return;
     setLoading("search");
     setActiveShelfGrid(null);
+    setIsExpanded(false);
+    setSelected(null);
     setFilters((prev) => ({
       ...prev,
       personId: "",
@@ -852,10 +874,15 @@ export default function HomePage() {
                       ? `translate3d(0, -${overscrollStretch}px, 0)`
                       : undefined,
                 }}
-                className="transition-transform duration-200 ease-out will-change-transform"
+                className={cn(
+                  "transition-all duration-220 ease-in-out will-change-transform",
+                  stageExiting
+                    ? "opacity-0 translate-y-2.5"
+                    : "opacity-100 translate-y-0",
+                )}
               >
                 {isGridMode ? (
-                    <div className="space-y-4">
+                    <div key="grid-mode" className="animate-smooth-enter space-y-4">
                       <div className="catalog-head flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
@@ -914,7 +941,7 @@ export default function HomePage() {
                           role="status"
                           aria-live="polite"
                           className={cn(
-                            "grid gap-4 pt-1",
+                            "animate-smooth-enter grid gap-4 pt-1",
                             category === "game"
                               ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
                               : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
@@ -946,10 +973,11 @@ export default function HomePage() {
 
                       {!gridLoading && gridItems.length > 0 && (
                         <div
+                          key={`${category}:${submittedQuery}:${JSON.stringify(filters)}`}
                           role="list"
                           className={cn(
                             `catalog-grid ${category}`,
-                            "grid gap-x-4 gap-y-6 pt-1",
+                            "animate-smooth-enter grid gap-x-4 gap-y-6 pt-1",
                             category === "game"
                               ? selected
                                 ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
@@ -1108,7 +1136,7 @@ export default function HomePage() {
                       )}
                     </div>
                   ) : (
-                    <div className="space-y-7">
+                    <div key="shelves-mode" className="animate-smooth-enter space-y-7">
                       <h1 className="sr-only">
                         MediaPulse {t.categories[category]}
                       </h1>

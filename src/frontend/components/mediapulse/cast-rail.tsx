@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Sparkles, User, X } from "lucide-react";
 
 import {
@@ -37,6 +37,7 @@ export function CastPortraitGallery({
   const t = UI_TEXT[language];
   const dl = DETAIL_LABELS[language];
   const [showAll, setShowAll] = useState(false);
+  const [isCollapsing, setIsCollapsing] = useState(false);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
@@ -71,6 +72,15 @@ export function CastPortraitGallery({
 
   const threshold = compact ? 4 : 7;
   const canExpand = cast.length > threshold;
+
+  function handleCollapseCast() {
+    if (isCollapsing) return;
+    setIsCollapsing(true);
+    window.setTimeout(() => {
+      setShowAll(false);
+      setIsCollapsing(false);
+    }, 260);
+  }
 
   function scrollRail(dir: -1 | 1) {
     if (!railRef.current) return;
@@ -181,7 +191,7 @@ export function CastPortraitGallery({
             <button
               type="button"
               aria-expanded={showAll}
-              onClick={() => setShowAll(false)}
+              onClick={handleCollapseCast}
               className="rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground cursor-pointer"
             >
               {dl.showLessCast}
@@ -192,20 +202,33 @@ export function CastPortraitGallery({
 
       {showAll ? (
         <div
+          key="cast-grid"
           className={cn(
-            "grid gap-3 pt-0.5",
+            "grid gap-3 pt-0.5 transition-all duration-260 ease-in-out",
+            isCollapsing
+              ? "opacity-0 -translate-y-2 scale-[0.98]"
+              : "animate-smooth-enter opacity-100 translate-y-0 scale-100",
             compact
               ? "grid-cols-3"
               : "grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-7",
           )}
         >
-          {cast.map((actor) => renderPortraitCard(actor, true))}
+          {cast.map((actor, idx) => (
+            <div
+              key={`cast-grid-item-${actor.id}-${actor.role}`}
+              style={{ "--stagger-i": Math.min(idx, 12) } as CSSProperties}
+              className="stagger-row"
+            >
+              {renderPortraitCard(actor, true)}
+            </div>
+          ))}
         </div>
       ) : (
         <div
+          key="cast-rail"
           ref={railRef}
           className={cn(
-            "no-scrollbar flex gap-2.5 overflow-x-auto overscroll-x-auto scroll-smooth pb-1",
+            "animate-smooth-enter no-scrollbar flex gap-2.5 overflow-x-auto overscroll-x-auto scroll-smooth pb-1",
             canLeft && canRight
               ? "carousel-fade-both"
               : canLeft
