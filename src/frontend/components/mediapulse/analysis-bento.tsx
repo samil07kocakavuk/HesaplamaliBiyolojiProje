@@ -42,6 +42,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  ANALYSIS_UI_TEXT,
   COUNTRY_CATALOG,
   DETAIL_LABELS,
   UI_TEXT,
@@ -201,10 +202,10 @@ export function ExpandedMediaHero({
         aria-label={dl.detailPageTitle}
         className="rounded-2xl border border-border bg-background p-5 sm:p-6"
       >
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
           {/* Official Vertical Poster (Afiş) */}
           {(posterArt || posterFallback) && (
-            <div className="w-28 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary shadow-md aspect-[2/3] sm:w-36">
+            <div className="mx-auto w-40 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary shadow-md aspect-[2/3] sm:mx-0 sm:w-48 md:w-52 lg:w-60">
               <img
                 src={posterArt || posterFallback}
                 alt={displayTitle}
@@ -757,15 +758,10 @@ export function AnalysisBento({
 }) {
   const t = UI_TEXT[language];
   const dl = DETAIL_LABELS[language];
+  const at = ANALYSIS_UI_TEXT[language];
 
   const { result } = analysis;
   const selectedCategory = selected?.category ?? "movie";
-  const actionVerb = selectedCategory === "game" ? "oynanır" : "izlenir";
-  const actionVerbNegative =
-    selectedCategory === "game" ? "oynanmaz" : "izlenmez";
-  const personalAction = selectedCategory === "game" ? "oyna" : "izle";
-  const personalActionNegative =
-    selectedCategory === "game" ? "oynama" : "izleme";
 
   const tasteLiked = result.taste_guidance?.if_you_liked ?? [];
   const tasteDisliked = result.taste_guidance?.if_you_disliked ?? [];
@@ -802,7 +798,7 @@ export function AnalysisBento({
         </div>
         <span className="font-mono text-[11px] text-muted-foreground">
           {analysis.cached
-            ? "Önbellek"
+            ? at.cachedLabel
             : `${(analysis.latency_ms / 1000).toFixed(1)}s`}
         </span>
       </div>
@@ -833,7 +829,9 @@ export function AnalysisBento({
                 className="size-4 text-positive"
                 aria-hidden="true"
               />
-              Kime göre {actionVerb}?
+              {selectedCategory === "game"
+                ? at.whoShouldPlay
+                : at.whoShouldWatch}
             </h3>
             <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
               {result.who_should_watch.map((item) => (
@@ -848,7 +846,9 @@ export function AnalysisBento({
                 className="size-4 text-negative"
                 aria-hidden="true"
               />
-              Kime göre {actionVerbNegative}?
+              {selectedCategory === "game"
+                ? at.whoShouldSkipPlay
+                : at.whoShouldSkipWatch}
             </h3>
             <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
               {result.who_should_skip.map((item) => (
@@ -863,7 +863,7 @@ export function AnalysisBento({
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div className="rounded-2xl border border-border bg-background p-5">
           <h3 className="font-display text-sm font-semibold text-foreground">
-            En çok övülen yönler
+            {at.praisedAspects}
           </h3>
           <div className="mt-3 divide-y divide-border">
             {result.praised_aspects.map((aspect, idx) => (
@@ -885,7 +885,7 @@ export function AnalysisBento({
 
         <div className="rounded-2xl border border-border bg-background p-5">
           <h3 className="font-display text-sm font-semibold text-foreground">
-            En çok eleştirilen yönler
+            {at.criticizedAspects}
           </h3>
           <div className="mt-3 divide-y divide-border">
             {result.criticized_aspects.map((aspect, idx) => (
@@ -975,8 +975,8 @@ export function AnalysisBento({
                           </h5>
                           <Badge variant="outline" className="text-[10px]">
                             {detail.basis === "general"
-                              ? "genel bilgi"
-                              : "yorum destekli"}
+                              ? at.basisGeneral
+                              : at.basisComments}
                           </Badge>
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -1020,7 +1020,9 @@ export function AnalysisBento({
           {tasteDisliked.length > 0 && (
             <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted-foreground">
               <strong className="font-medium text-foreground">
-                Bunları sevmediysen {personalActionNegative}:
+                {selectedCategory === "game"
+                  ? at.ifYouDislikedPlay
+                  : at.ifYouDislikedWatch}
               </strong>{" "}
               {tasteDisliked.map((item) => item.title).join(" · ")}
             </p>
@@ -1034,7 +1036,9 @@ export function AnalysisBento({
             {tasteLiked.length > 0 && (
               <div className="space-y-2">
                 <h4 className="text-xs font-semibold text-positive">
-                  Bunları sevdiysen {personalAction}
+                  {selectedCategory === "game"
+                    ? at.ifYouLikedPlay
+                    : at.ifYouLikedWatch}
                 </h4>
                 <ul className="divide-y divide-border text-xs">
                   {tasteLiked.map((item) => (

@@ -1035,6 +1035,142 @@ const AWARD_FULL_NAMES: Record<
     es: "Premios BAFTA de Videojuegos",
     ar: "جوائز بافتا للألعاب",
   },
+  "movie:altin_portakal": {
+    tr: "Antalya Altın Portakal",
+    en: "Antalya Golden Orange",
+    zh: "安塔利亚金橙电影节",
+    hi: "अंताल्या गोल्डन ऑरेंज",
+    es: "Naranja de Oro de Antalya",
+    ar: "مهرجان أنطاليا البرتقالة الذهبية",
+  },
+  "series:altin_kelebek": {
+    tr: "Altın Kelebek TV Ödülleri",
+    en: "Golden Butterfly TV Awards",
+    zh: "金蝴蝶电视奖",
+    hi: "गोल्डन बटरफ्लाई टीवी अवार्ड्स",
+    es: "Premios Mariposa de Oro",
+    ar: "جوائز الفراشة الذهبية",
+  },
+  "game:kristal_piksel": {
+    tr: "Kristal Piksel Ödülleri",
+    en: "Crystal Pixel Game Awards",
+    zh: "水晶像素游戏奖",
+    hi: "क्रिस्टल पिक्सेल अवार्ड्स",
+    es: "Premios Crystal Pixel",
+    ar: "جوائز كريستال بيكسل للألعاب",
+  },
+  "movie:berlin": {
+    tr: "Berlin Film Festivali (Altın Ayı)",
+    en: "Berlin International Film Festival",
+    zh: "柏林国际电影节",
+    hi: "बर्लिन अंतर्राष्ट्रीय फिल्म महोत्सव",
+    es: "Festival Internacional de Berlín",
+    ar: "مهرجان برلين السينمائي الدولي",
+  },
+  "series:berlin": {
+    tr: "Berlinale Dizi Seçkisi",
+    en: "Berlinale Series",
+    zh: "柏林剧集单元",
+    hi: "बर्लिनेल सीरीज़",
+    es: "Berlinale Series",
+    ar: "مسلسلات مهرجان برلين",
+  },
+  "movie:cesar": {
+    tr: "César Ödülleri",
+    en: "César Awards",
+    zh: "凯撒奖",
+    hi: "सीज़र पुरस्कार",
+    es: "Premios César",
+    ar: "جوائز سيزار",
+  },
+  "series:cesar": {
+    tr: "Fransa TV Ödülleri",
+    en: "French TV & Series Awards",
+    zh: "法国电视奖",
+    hi: "फ़्रेंच टीवी अवार्ड्स",
+    es: "Premios TV de Francia",
+    ar: "جوائز التلفزيون الفرنسي",
+  },
+  "movie:goya": {
+    tr: "Goya Ödülleri",
+    en: "Goya Awards",
+    zh: "戈雅奖",
+    hi: "गोया पुरस्कार",
+    es: "Premios Goya",
+    ar: "جوائز غويا",
+  },
+  "series:goya": {
+    tr: "İspanya TV Seçkisi",
+    en: "Spanish Series Awards",
+    zh: "西班牙剧集奖",
+    hi: "स्पैनिश सीरीज़ अवार्ड्स",
+    es: "Premios Feroz / TV España",
+    ar: "جوائز المسلسلات الإسبانية",
+  },
+  "movie:japan_academy": {
+    tr: "Japonya Akademi Ödülleri",
+    en: "Japan Academy Film Prize",
+    zh: "日本电影学院奖",
+    hi: "जापान अकादमी पुरस्कार",
+    es: "Premios de la Academia Japonesa",
+    ar: "جوائز الأكاديمية اليابانية",
+  },
+  "series:japan_academy": {
+    tr: "Japonya Dizi Ödülleri",
+    en: "Japanese Drama & Anime Awards",
+    zh: "日本剧集与动画奖",
+    hi: "जापानी ड्रामा अवार्ड्स",
+    es: "Premios de Series de Japón",
+    ar: "جوائز الدراما اليابانية",
+  },
+  "game:japan_academy": {
+    tr: "Japan Game Awards",
+    en: "Japan Game Awards",
+    zh: "日本游戏大赏",
+    hi: "जापान गेम अवार्ड्स",
+    es: "Japan Game Awards",
+    ar: "جوائز الألعاب اليابانية",
+  },
+  "movie:blue_dragon": {
+    tr: "Blue Dragon Film Ödülleri",
+    en: "Blue Dragon Film Awards",
+    zh: "青龙电影奖",
+    hi: "ब्लू ड्रैगन फिल्म अवार्ड्स",
+    es: "Premios Blue Dragon",
+    ar: "جوائز التنين الأزرق",
+  },
+  "series:blue_dragon": {
+    tr: "Blue Dragon Dizi Ödülleri",
+    en: "Blue Dragon Series Awards",
+    zh: "青龙剧集奖",
+    hi: "ब्लू ड्रैगन सीरीज़ अवार्ड्स",
+    es: "Premios Blue Dragon Series",
+    ar: "جوائز التنين الأزرق للمسلسلات",
+  },
+  "movie:filmfare": {
+    tr: "Filmfare Ödülleri",
+    en: "Filmfare Awards",
+    zh: "印度电影观众奖",
+    hi: "फ़िल्मफ़ेयर पुरस्कार",
+    es: "Premios Filmfare",
+    ar: "جوائز فيلم فير",
+  },
+  "series:filmfare": {
+    tr: "Filmfare OTT Ödülleri",
+    en: "Filmfare OTT Awards",
+    zh: "Filmfare OTT 奖",
+    hi: "फ़िल्मफ़ेयर ओटीटी पुरस्कार",
+    es: "Premios Filmfare OTT",
+    ar: "جوائز فيلم فير OTT",
+  },
+  "game:golden_joystick": {
+    tr: "Golden Joystick Ödülleri",
+    en: "Golden Joystick Awards",
+    zh: "金摇杆奖",
+    hi: "गोल्डन जॉयस्टिक अवार्ड्स",
+    es: "Golden Joystick Awards",
+    ar: "جوائز جولدن جويستيك",
+  },
 };
 
 export function awardFullLabel(
@@ -1048,6 +1184,263 @@ export function awardFullLabel(
     id
   );
 }
+
+export const ANALYSIS_UI_TEXT: Record<
+  SupportedLanguage,
+  {
+    whoShouldWatch: string;
+    whoShouldPlay: string;
+    whoShouldSkipWatch: string;
+    whoShouldSkipPlay: string;
+    praisedAspects: string;
+    criticizedAspects: string;
+    ifYouDislikedWatch: string;
+    ifYouDislikedPlay: string;
+    ifYouLikedWatch: string;
+    ifYouLikedPlay: string;
+    basisGeneral: string;
+    basisComments: string;
+    cachedLabel: string;
+    commentsUnit: string;
+    insufficientWarning: string;
+    stampRecommendedWatch: string;
+    stampRecommendedPlay: string;
+    stampSkip: string;
+    stampMixed: string;
+    headlineInsufficient: string;
+    headlineWatchMovie: string;
+    headlineWatchSeries: string;
+    headlinePlayGame: string;
+    headlineSkipMovie: string;
+    headlineSkipSeries: string;
+    headlineSkipGame: string;
+    headlineMixedMovie: string;
+    headlineMixedSeries: string;
+    headlineMixedGame: string;
+  }
+> = {
+  tr: {
+    whoShouldWatch: "Kime göre izlenir?",
+    whoShouldPlay: "Kime göre oynanır?",
+    whoShouldSkipWatch: "Kime göre izlenmez?",
+    whoShouldSkipPlay: "Kime göre oynanmaz?",
+    praisedAspects: "En çok övülen yönler",
+    criticizedAspects: "En çok eleştirilen yönler",
+    ifYouDislikedWatch: "Bunları sevmediysen izleme:",
+    ifYouDislikedPlay: "Bunları sevmediysen oynama:",
+    ifYouLikedWatch: "Bunları sevdiysen izle",
+    ifYouLikedPlay: "Bunları sevdiysen oyna",
+    basisGeneral: "genel bilgi",
+    basisComments: "yorum destekli",
+    cachedLabel: "Önbellek",
+    commentsUnit: "yorum",
+    insufficientWarning:
+      "Bu içerik için yeterli yorum bulunamadı; özet sınırlı veriye dayanıyor.",
+    stampRecommendedWatch: "ÖNERİLİR · İZLENİR",
+    stampRecommendedPlay: "ÖNERİLİR · OYNANIR",
+    stampSkip: "MESAFELİ YAKLAŞILMALI",
+    stampMixed: "İKİYE BÖLÜNMÜŞ GÖRÜŞ",
+    headlineInsufficient:
+      "Bu içerik için topluluk yorumu henüz yeterli değil.",
+    headlineWatchMovie:
+      "Topluluğun büyük kısmı bu filmi izlemeye değer buluyor.",
+    headlineWatchSeries:
+      "Topluluğun büyük kısmı bu diziyi izlemeye değer buluyor.",
+    headlinePlayGame:
+      "Topluluğun büyük kısmı bu oyunu oynamaya değer buluyor.",
+    headlineSkipMovie:
+      "Topluluğun büyük kısmı bu filmi izlemeye değer bulmuyor.",
+    headlineSkipSeries:
+      "Topluluğun büyük kısmı bu diziyi izlemeye değer bulmuyor.",
+    headlineSkipGame:
+      "Topluluğun büyük kısmı bu oyunu oynamaya değer bulmuyor.",
+    headlineMixedMovie:
+      "Topluluk bu filmi izlemeye değer bulmakta ikiye bölünmüş.",
+    headlineMixedSeries:
+      "Topluluk bu diziyi izlemeye değer bulmakta ikiye bölünmüş.",
+    headlineMixedGame:
+      "Topluluk bu oyunu oynamaya değer bulmakta ikiye bölünmüş.",
+  },
+  en: {
+    whoShouldWatch: "Who should watch?",
+    whoShouldPlay: "Who should play?",
+    whoShouldSkipWatch: "Who should skip?",
+    whoShouldSkipPlay: "Who should skip?",
+    praisedAspects: "Most praised aspects",
+    criticizedAspects: "Most criticized aspects",
+    ifYouDislikedWatch: "Skip if you disliked:",
+    ifYouDislikedPlay: "Skip if you disliked:",
+    ifYouLikedWatch: "Watch if you liked",
+    ifYouLikedPlay: "Play if you liked",
+    basisGeneral: "general info",
+    basisComments: "from reviews",
+    cachedLabel: "Cached",
+    commentsUnit: "reviews",
+    insufficientWarning:
+      "Not enough reviews were found; this summary is based on limited data.",
+    stampRecommendedWatch: "RECOMMENDED",
+    stampRecommendedPlay: "RECOMMENDED",
+    stampSkip: "APPROACH WITH CAUTION",
+    stampMixed: "DIVIDED CONSENSUS",
+    headlineInsufficient:
+      "Community reviews are not yet sufficient for this title.",
+    headlineWatchMovie:
+      "Most of the community finds this film worth watching.",
+    headlineWatchSeries:
+      "Most of the community finds this series worth watching.",
+    headlinePlayGame:
+      "Most of the community finds this game worth playing.",
+    headlineSkipMovie:
+      "Most of the community does not find this film worth watching.",
+    headlineSkipSeries:
+      "Most of the community does not find this series worth watching.",
+    headlineSkipGame:
+      "Most of the community does not find this game worth playing.",
+    headlineMixedMovie:
+      "The community is divided on whether this film is worth watching.",
+    headlineMixedSeries:
+      "The community is divided on whether this series is worth watching.",
+    headlineMixedGame:
+      "The community is divided on whether this game is worth playing.",
+  },
+  zh: {
+    whoShouldWatch: "适合谁看？",
+    whoShouldPlay: "适合谁玩？",
+    whoShouldSkipWatch: "谁不适合看？",
+    whoShouldSkipPlay: "谁不适合玩？",
+    praisedAspects: "最受好评的方面",
+    criticizedAspects: "最受批评的方面",
+    ifYouDislikedWatch: "如果不喜欢这些就跳过：",
+    ifYouDislikedPlay: "如果不喜欢这些就跳过：",
+    ifYouLikedWatch: "喜欢这些就看",
+    ifYouLikedPlay: "喜欢这些就玩",
+    basisGeneral: "常识信息",
+    basisComments: "基于评论",
+    cachedLabel: "已缓存",
+    commentsUnit: "条评论",
+    insufficientWarning: "暂未找到足够评论；此摘要基于有限数据。",
+    stampRecommendedWatch: "强烈推荐 · 值得观看",
+    stampRecommendedPlay: "强烈推荐 · 值得游玩",
+    stampSkip: "建议谨慎",
+    stampMixed: "评价两极分化",
+    headlineInsufficient: "该作品的社区评论尚不充足。",
+    headlineWatchMovie: "大多数观众认为这部电影值得一看。",
+    headlineWatchSeries: "大多数观众认为这部剧集值得一看。",
+    headlinePlayGame: "大多数玩家认为这款游戏值得一玩。",
+    headlineSkipMovie: "大多数观众认为这部电影不值得观看。",
+    headlineSkipSeries: "大多数观众认为这部剧集不值得观看。",
+    headlineSkipGame: "大多数玩家认为这款游戏不值得游玩。",
+    headlineMixedMovie: "社区对这部电影是否值得观看意见分歧。",
+    headlineMixedSeries: "社区对这部剧集是否值得观看意见分歧。",
+    headlineMixedGame: "社区对这款游戏是否值得游玩意见分歧。",
+  },
+  hi: {
+    whoShouldWatch: "किसे देखना चाहिए?",
+    whoShouldPlay: "किसे खेलना चाहिए?",
+    whoShouldSkipWatch: "किसे छोड़ना चाहिए?",
+    whoShouldSkipPlay: "किसे छोड़ना चाहिए?",
+    praisedAspects: "सबसे अधिक सराहे गए पहलू",
+    criticizedAspects: "सबसे अधिक आलोचना वाले पहलू",
+    ifYouDislikedWatch: "अगर ये पसंद नहीं आए तो न देखें:",
+    ifYouDislikedPlay: "अगर ये पसंद नहीं आए तो न खेलें:",
+    ifYouLikedWatch: "पसंद आए तो देखें",
+    ifYouLikedPlay: "पसंद आए तो खेलें",
+    basisGeneral: "सामान्य जानकारी",
+    basisComments: "समीक्षा आधारित",
+    cachedLabel: "कैश्ड",
+    commentsUnit: "समीक्षाएं",
+    insufficientWarning:
+      "पर्याप्त समीक्षाएं नहीं मिलीं; यह सारांश सीमित डेटा पर आधारित है।",
+    stampRecommendedWatch: "अनुशंसित · देखने लायक",
+    stampRecommendedPlay: "अनुशंसित · खेलने लायक",
+    stampSkip: "सावधानी से देखें",
+    stampMixed: "मिली-जुली राय",
+    headlineInsufficient: "इस शीर्षक के लिए सामुदायिक समीक्षाएं पर्याप्त नहीं हैं।",
+    headlineWatchMovie: "अधिकांश दर्शक इस फ़िल्म को देखने लायक मानते हैं।",
+    headlineWatchSeries: "अधिकांश दर्शक इस सीरीज़ को देखने लायक मानते हैं।",
+    headlinePlayGame: "अधिकांश खिलाड़ी इस गेम को खेलने लायक मानते हैं।",
+    headlineSkipMovie: "अधिकांश दर्शक इस फ़िल्म को देखने लायक नहीं मानते।",
+    headlineSkipSeries: "अधिकांश दर्शक इस सीरीज़ को देखने लायक नहीं मानते।",
+    headlineSkipGame: "अधिकांश खिलाड़ी इस गेम को खेलने लायक नहीं मानते।",
+    headlineMixedMovie: "इस फ़िल्म को देखने को लेकर समुदाय की राय बंटी हुई है।",
+    headlineMixedSeries: "इस सीरीज़ को देखने को लेकर समुदाय की राय बंटी हुई है।",
+    headlineMixedGame: "इस गेम को खेलने को लेकर समुदाय की राय बंटी हुई है।",
+  },
+  es: {
+    whoShouldWatch: "¿Quién debería verla?",
+    whoShouldPlay: "¿Quién debería jugarlo?",
+    whoShouldSkipWatch: "¿Quién debería evitarla?",
+    whoShouldSkipPlay: "¿Quién debería evitarlo?",
+    praisedAspects: "Aspectos más elogiados",
+    criticizedAspects: "Aspectos más criticados",
+    ifYouDislikedWatch: "Evítala si no te gustó:",
+    ifYouDislikedPlay: "Evítalo si no te gustó:",
+    ifYouLikedWatch: "Mírala si te gustó",
+    ifYouLikedPlay: "Juégalo si te gustó",
+    basisGeneral: "info general",
+    basisComments: "de reseñas",
+    cachedLabel: "En caché",
+    commentsUnit: "reseñas",
+    insufficientWarning:
+      "No se encontraron suficientes reseñas; este resumen se basa en datos limitados.",
+    stampRecommendedWatch: "RECOMENDADA",
+    stampRecommendedPlay: "RECOMENDADO",
+    stampSkip: "CON CAUTELA",
+    stampMixed: "OPINIÓN DIVIDIDA",
+    headlineInsufficient:
+      "Aún no hay suficientes reseñas de la comunidad para este título.",
+    headlineWatchMovie:
+      "La mayoría de la comunidad considera que vale la pena ver esta película.",
+    headlineWatchSeries:
+      "La mayoría de la comunidad considera que vale la pena ver esta serie.",
+    headlinePlayGame:
+      "La mayoría de la comunidad considera que vale la pena jugar este juego.",
+    headlineSkipMovie:
+      "La mayoría de la comunidad no considera que valga la pena ver esta película.",
+    headlineSkipSeries:
+      "La mayoría de la comunidad no considera que valga la pena ver esta serie.",
+    headlineSkipGame:
+      "La mayoría de la comunidad no considera que valga la pena jugar este juego.",
+    headlineMixedMovie:
+      "La comunidad está dividida sobre si vale la pena ver esta película.",
+    headlineMixedSeries:
+      "La comunidad está dividida sobre si vale la pena ver esta serie.",
+    headlineMixedGame:
+      "La comunidad está dividida sobre si vale la pena jugar este juego.",
+  },
+  ar: {
+    whoShouldWatch: "لمن يُنصح بالمشاهدة؟",
+    whoShouldPlay: "لمن يُنصح باللعب؟",
+    whoShouldSkipWatch: "لمن لا يُنصح بالمشاهدة؟",
+    whoShouldSkipPlay: "لمن لا يُنصح باللعب؟",
+    praisedAspects: "أكثر الجوانب إشادة",
+    criticizedAspects: "أكثر الجوانب انتقادًا",
+    ifYouDislikedWatch: "تجنبه إذا لم يعجبك:",
+    ifYouDislikedPlay: "تجنبها إذا لم تعجبك:",
+    ifYouLikedWatch: "شاهده إذا أعجبك",
+    ifYouLikedPlay: "العبها إذا أعجبتك",
+    basisGeneral: "معلومات عامة",
+    basisComments: "من المراجعات",
+    cachedLabel: "مخزن مؤقتًا",
+    commentsUnit: "مراجعة",
+    insufficientWarning:
+      "لم يتم العثور على مراجعات كافية؛ يعتمد هذا الملخص على بيانات محدودة.",
+    stampRecommendedWatch: "موصى به",
+    stampRecommendedPlay: "موصى بها",
+    stampSkip: "يُنصح بالحذر",
+    stampMixed: "آراء منقسمة",
+    headlineInsufficient: "مراجعات المجتمع غير كافية لهذا العمل بعد.",
+    headlineWatchMovie: "يرى معظم الجمهور أن هذا الفيلم يستحق المشاهدة.",
+    headlineWatchSeries: "يرى معظم الجمهور أن هذا المسلسل يستحق المشاهدة.",
+    headlinePlayGame: "يرى معظم اللاعبين أن هذه اللعبة تستحق التجربة.",
+    headlineSkipMovie: "لا يرى معظم الجمهور أن هذا الفيلم يستحق المشاهدة.",
+    headlineSkipSeries: "لا يرى معظم الجمهور أن هذا المسلسل يستحق المشاهدة.",
+    headlineSkipGame: "لا يرى معظم اللاعبين أن هذه اللعبة تستحق التجربة.",
+    headlineMixedMovie: "الجمهور منقسم حول ما إذا كان هذا الفيلم يستحق المشاهدة.",
+    headlineMixedSeries: "الجمهور منقسم حول ما إذا كان هذا المسلسل يستحق المشاهدة.",
+    headlineMixedGame: "اللاعبون منقسمون حول ما إذا كانت هذه اللعبة تستحق التجربة.",
+  },
+};
 
 /** Conversational, non-technical rotating sentences shown with spinning cog during review analysis */
 export const ANALYSIS_STORY_PHRASES: Record<

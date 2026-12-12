@@ -7,7 +7,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { UI_TEXT } from "@/lib/i18n";
+import { ANALYSIS_UI_TEXT, UI_TEXT } from "@/lib/i18n";
 import type {
   AnalysisResponse,
   Category,
@@ -30,6 +30,7 @@ export function CommunityVerdictCard({
   compact?: boolean;
 }) {
   const t = UI_TEXT[language];
+  const at = ANALYSIS_UI_TEXT[language];
   const { result } = analysis;
   const breakdown = result.sentiment_breakdown;
   const labeled = breakdown.positive + breakdown.neutral + breakdown.negative;
@@ -39,22 +40,26 @@ export function CommunityVerdictCard({
   const neuPct = pct(breakdown.neutral);
   const negPct = pct(breakdown.negative);
 
-  const contentAccusative =
-    category === "game"
-      ? "oyunu"
-      : category === "series"
-        ? "diziyi"
-        : "filmi";
-  const personalActionDative = category === "game" ? "oynamaya" : "izlemeye";
-
   const headline =
     result.overall_sentiment === "insufficient"
-      ? "Bu içerik için topluluk yorumu henüz yeterli değil."
+      ? at.headlineInsufficient
       : result.verdict === "watch"
-        ? `Topluluğun büyük kısmı bu ${contentAccusative} ${personalActionDative} değer buluyor.`
+        ? category === "game"
+          ? at.headlinePlayGame
+          : category === "series"
+            ? at.headlineWatchSeries
+            : at.headlineWatchMovie
         : result.verdict === "skip"
-          ? `Topluluğun büyük kısmı bu ${contentAccusative} ${personalActionDative} değer bulmuyor.`
-          : `Topluluk bu ${contentAccusative} ${personalActionDative} değer bulmakta ikiye bölünmüş.`;
+          ? category === "game"
+            ? at.headlineSkipGame
+            : category === "series"
+              ? at.headlineSkipSeries
+              : at.headlineSkipMovie
+          : category === "game"
+            ? at.headlineMixedGame
+            : category === "series"
+              ? at.headlineMixedSeries
+              : at.headlineMixedMovie;
 
   const isPositive =
     result.verdict === "watch" && result.overall_sentiment !== "insufficient";
@@ -65,19 +70,11 @@ export function CommunityVerdictCard({
       ? t.sentimentLabels.insufficient
       : isPositive
         ? category === "game"
-          ? language === "tr"
-            ? "ÖNERİLİR · OYNANIR"
-            : "RECOMMENDED"
-          : language === "tr"
-            ? "ÖNERİLİR · İZLENİR"
-            : "RECOMMENDED"
+          ? at.stampRecommendedPlay
+          : at.stampRecommendedWatch
         : isNegative
-          ? language === "tr"
-            ? "MESAFELİ YAKLAŞILMALI"
-            : "APPROACH WITH CAUTION"
-          : language === "tr"
-            ? "İKİYE BÖLÜNMÜŞ GÖRÜŞ"
-            : "DIVIDED CONSENSUS";
+          ? at.stampSkip
+          : at.stampMixed;
 
   return (
     <div
@@ -94,7 +91,7 @@ export function CommunityVerdictCard({
           </span>
           {labeled > 0 && (
             <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
-              {labeled} yorum
+              {labeled} {at.commentsUnit}
             </span>
           )}
         </div>
@@ -234,10 +231,7 @@ export function CommunityVerdictCard({
             className="mt-0.5 size-4 shrink-0"
             aria-hidden="true"
           />
-          <span>
-            Bu içerik için yeterli yorum bulunamadı; özet sınırlı veriye
-            dayanıyor.
-          </span>
+          <span>{at.insufficientWarning}</span>
         </div>
       )}
     </div>
