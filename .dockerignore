@@ -4,7 +4,11 @@
 .github/
 node_modules/
 **/node_modules/
-src/frontend/
+.next/
+out/
+src/frontend/.next/
+src/frontend/out/
+src/frontend/test-results/
 __pycache__/
 *.pyc
 .pytest_cache/

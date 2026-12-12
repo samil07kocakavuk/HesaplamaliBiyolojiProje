@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     hltb_timeout_seconds: int = 12
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/mediapulse"
+    static_dir: str = ""
 
     cache_ttl_hours: int = 24
     max_comments_per_source: int = 30

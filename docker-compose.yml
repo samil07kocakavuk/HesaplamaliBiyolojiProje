@@ -16,7 +16,9 @@ services:
       retries: 10
 
   backend:
-    build: .
+    build:
+      context: .
+      target: backend
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/mediapulse
       APP_ENV: ${APP_ENV:-development}

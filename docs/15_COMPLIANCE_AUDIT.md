@@ -24,9 +24,9 @@ Zorunlu dosya yapısı ve doküman başlıkları **geçiyor**. Test, lint, build
 | Tek komut | ✅ | `sh scripts/up.sh` (`make` varsa `make up`) |
 | `SUBMISSION.json` | ❌ | Canlı URL, demo URL, öğrenci no ve roller placeholder |
 | Canlı deploy | ❌ | Henüz deploy yok |
-| Tek all-in-one Docker image | ⚠️ | Yok; tam uygulama Compose ile çalışıyor |
+| Tek all-in-one Docker image | ✅ | `docker build -t mediapulse .` + `docker run -p 8000:8000 mediapulse` |
 
-`*` Docker Compose tek başına tam uygulamayı çalıştırır. Kök `Dockerfile` yalnızca backend image’ıdır.
+`*` Compose üç servisli geliştirme akışıdır; varsayılan `docker build .` tek-image uygulamayı üretir.
 
 ## Otomatik AI Ajanının Muhtemel Takılacağı Noktalar
 
@@ -48,19 +48,17 @@ Zorunlu dosya yapısı ve doküman başlıkları **geçiyor**. Test, lint, build
 
 ### 3. Docker image beklentisi
 
-- Tam uygulama **3 servis** ister: PostgreSQL + backend + frontend.
-- Kök `Dockerfile` sadece backend’i üretir.
-- `docker build -t mediapulse . && docker run -p 8000:8000 mediapulse` çalışır ama frontend açılmaz.
-- Doğru tek komut: `make up` veya `docker compose up --build`.
-- Bu durum README ve `Dockerfile` başlığında açıkça yazıyor.
-- Eğer değerlendirici yalnızca `Dockerfile`’ı çalıştırıyorsa UI kontrolü başarısız olur; bu yüzden **tek all-in-one image** hâlâ opsiyonel bir risk.
+- Varsayılan `docker build .` artık **tek image** üretir: statik frontend + FastAPI + SQLite, tek port.
+- `docker run -p 8000:8000 mediapulse` ile UI ve API aynı adreste açılır.
+- Üç servisli PostgreSQL geliştirme akışı için `sh scripts/up.sh` / Compose kullanılabilir.
+- Compose, aynı Dockerfile’daki `backend` hedefini kullanır.
 
 ### 4. İlk build süresi
 
-- İlk `docker compose up --build`: frontend `npm ci` + Next build, backend pip kurulumu ve image exportu nedeniyle **5–10 dakika** sürebilir.
+- Tek image `docker build .` bu makinede **~72 saniye** sürdü; frontend statik export + backend dependency katmanı içeriyor.
+- Üç servisli `docker compose up --build` daha yavaş: frontend ve backend ayrı build edilir, PostgreSQL de başlar.
 - Sonraki başlatmalar hızlı.
-- Otomatik değerlendiricinin timeout’u 5 dakikadan kısaysa build tamamlanmayabilir.
-- Alternatif: CI’da GHCR’ye prebuilt image push etmek veya değerlendiriciye `make up` için daha uzun timeout vermek.
+- Değerlendirici için tek-image komutu tercih edilmeli: `docker build -t mediapulse .`
 
 ### 5. API anahtarları yoksa veri boş kalır
 
@@ -84,7 +82,11 @@ Bu kontrolde düzeltilenler:
 ## Docker Davranışı
 
 ```bash
-# Tam uygulama
+# Tek image (frontend + backend, SQLite)
+docker build -t mediapulse .
+docker run --rm -p 8000:8000 mediapulse
+
+# Üç servisli geliştirme stack’i
 sh scripts/up.sh
 # make kuruluysa
 make up

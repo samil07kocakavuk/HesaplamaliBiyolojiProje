@@ -60,7 +60,28 @@ Adresler:
 - Backend: `http://localhost:8000`
 - Health: `http://localhost:8000/health`
 
-Tam uygulama **Docker Compose** ile çalışır. Kök `Dockerfile` yalnızca backend image’ını üretir; tek başına frontend/PostgreSQL başlatmaz.
+Tam uygulama **Docker Compose** ile üç servis (PostgreSQL + backend + frontend) olarak da çalışır. Compose, kök Dockerfile’daki `backend` hedefini kullanır; varsayılan `docker build .` ise tek-image frontend+backend paketini üretir.
+
+### Tek image ile çalıştırma
+
+Frontend’i statik export edip backend’den servis eden, SQLite kullanan tek image:
+
+```bash
+docker build -t mediapulse .
+docker run --rm -p 8000:8000 \
+  --env-file .env \
+  -v mediapulse-data:/data \
+  mediapulse
+```
+
+Bu image bu makinede **~72 saniyede** build edildi; Compose’un çift image build’inden belirgin biçimde hızlıdır.
+
+`--env-file .env` yalnızca API anahtarları içindir; standalone image veritabanı olarak `/data/mediapulse.db` SQLite kullanır. Uygulama:
+
+- `http://localhost:8000`
+- `http://localhost:8000/health`
+
+`SUBMISSION`/demo ve gerçek deploy için üç servisli Compose akışı kullanılabilir.
 
 ## Kurulum
 

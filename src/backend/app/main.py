@@ -1,8 +1,10 @@
 import logging
+from pathlib import Path
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,3 +42,8 @@ async def health(session: AsyncSession = Depends(get_session)) -> JSONResponse:
             content={"status": "degraded", "db": "down"},
         )
     return JSONResponse(content={"status": "ok", "db": "ok"})
+
+
+_static_dir = Path(settings.static_dir) if settings.static_dir else None
+if _static_dir is not None and _static_dir.is_dir():
+    app.mount("/", StaticFiles(directory=str(_static_dir), html=True), name="frontend")
