@@ -1715,7 +1715,7 @@ async def discover_media(
         )
         _discover_states[key] = state
 
-    target = offset + limit
+    target = min(offset, 5000) + limit
     async with state.lock:
         empty_pages = 0
         if category in {"movie", "series"}:

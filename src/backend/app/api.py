@@ -172,7 +172,7 @@ async def catalog(
         state = _CatalogState(updated_at=now)
         _catalog_states[category] = state
 
-    target = offset + limit
+    target = min(offset, 5000) + limit
     async with state.lock:
         empty_pages = 0
         if category in {"movie", "series"}:
