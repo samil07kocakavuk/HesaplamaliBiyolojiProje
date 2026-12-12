@@ -882,7 +882,7 @@ export default function HomePage() {
       />
 
       {mobileFiltersOpen && (
-        <div className="border-b border-border bg-card lg:hidden">
+        <div className="border-b border-border bg-[var(--sidebar)] lg:hidden">
           <FilterSidebar
             category={category}
             language={language}
@@ -914,7 +914,7 @@ export default function HomePage() {
               : "w-[258px] opacity-100",
           )}
         >
-          <div className="pane-scroll shadow-soft h-full w-[258px] overflow-y-auto overscroll-y-auto rounded-2xl border border-border bg-card">
+          <div className="pane-scroll shadow-soft h-full w-[258px] overflow-y-auto overscroll-y-auto rounded-2xl border border-border bg-[var(--sidebar)]">
             <FilterSidebar
               category={category}
               language={language}

@@ -273,7 +273,7 @@ export function ExpandedMediaHero({
                     src={preview!.logo_url}
                     alt={displayTitle}
                     onError={() => setLogoFailed(true)}
-                    className="max-h-16 w-auto max-w-[280px] object-contain drop-shadow-[0_2px_10px_rgba(18,18,18,0.42)] dark:drop-shadow-[0_3px_14px_rgba(0,0,0,0.75)] sm:max-h-20 sm:max-w-[340px]"
+                    className="max-h-16 w-auto max-w-[280px] object-contain brightness-0 opacity-90 dark:brightness-100 dark:opacity-100 dark:drop-shadow-[0_3px_14px_rgba(0,0,0,0.75)] sm:max-h-20 sm:max-w-[340px]"
                   />
                   <p className="text-xs font-medium text-muted-foreground">
                     {displayTitle}
