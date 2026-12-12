@@ -3,7 +3,7 @@
   "live_url": "https://DEPLOY-SONRASI",
   "health_endpoint": "https://DEPLOY-SONRASI/health",
   "repo_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje",
-  "ci_run_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/46302742212",
+  "ci_run_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/48959666880",
   "demo_video_url": "https://youtu.be/DEMO-SONRASI",
   "demo_timestamps": {
     "live_product_walkthrough": "00:15",

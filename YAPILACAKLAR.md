@@ -1,14 +1,15 @@
 # YAPILACAKLAR
 
-Son güncelleme: 2026-12-01
+Son güncelleme: 2026-12-12
 
 ## Mevcut Durum
 
 - `main` / `origin/main` eşit.
-- Son commit: `7975044 docs: record remaining work roadmap`
-- Son CI: ✅ https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/46650421394
-- Backend: 42 test geçiyor.
+- Son commit: `3ecd9fd fix: bound catalog and discovery page loops`
+- Son CI: ✅ https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/48959666880
+- Backend: 43 test geçiyor.
 - Frontend: build + 2 Playwright E2E geçiyor.
+- SonarCloud Quality Gate: OK.
 - Yerel stack çalışıyor: http://localhost:3000
 - Canlı deploy henüz yok.
 - Detaylı arka plan: `docs/13_ROADMAP.md`

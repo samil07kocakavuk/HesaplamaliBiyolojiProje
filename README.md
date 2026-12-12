@@ -27,7 +27,7 @@ MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca p
 - 24 saatlik PostgreSQL cache
 - `/health`, rate limit ve günlük bütçe kontrolü
 
-Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [Demo planı](docs/05_DEMO_SCRIPT.md), [Deploy planı](docs/06_DEPLOY.md), [Reddit notu](docs/09_REDDIT.md), [Kota tablosu](docs/11_QUOTAS.md), [HF Spaces deploy](docs/12_HF_SPACES.md), [Kalan işler / roadmap](docs/13_ROADMAP.md).
+Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [Demo planı](docs/05_DEMO_SCRIPT.md), [Deploy planı](docs/06_DEPLOY.md), [Reddit notu](docs/09_REDDIT.md), [Kota tablosu](docs/11_QUOTAS.md), [HF Spaces deploy](docs/12_HF_SPACES.md), [Kalan işler / roadmap](docs/13_ROADMAP.md), [Uyumluluk denetimi](docs/15_COMPLIANCE_AUDIT.md).
 
 ## Teknoloji Yığını
 
@@ -38,15 +38,39 @@ Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [Demo pl
 - Veri kaynakları: TMDB, Trakt, Steam Store/Web API, YouTube Data API
 - Altyapı: Docker, Docker Compose, GitHub Actions
 
+## Tek Komutla Çalıştırma
+
+Docker Desktop açıkken:
+
+```bash
+sh scripts/up.sh
+```
+
+`make` kuruluysa kısayol:
+
+```bash
+make up
+```
+
+Betik `.env` yoksa `.env.example`’dan oluşturur, üç servisi build edip başlatır ve health kontrolünü bekler. İlk build 5–10 dakika sürebilir; sonraki başlatmalar hızlıdır.
+
+Adresler:
+
+- Frontend: `http://localhost:3000`
+- Backend: `http://localhost:8000`
+- Health: `http://localhost:8000/health`
+
+Tam uygulama **Docker Compose** ile çalışır. Kök `Dockerfile` yalnızca backend image’ını üretir; tek başına frontend/PostgreSQL başlatmaz.
+
 ## Kurulum
 
 Ön koşullar: Python 3.13, Node.js 22+, Docker (opsiyonel).
 
+`.env` dosyası zorunlu değildir; Docker Compose onsuz da açılır. Tam veri için:
+
 ```bash
 cp .env.example .env
 ```
-
-`.env` içine şu anahtarları gir:
 
 | Değişken | Kaynak |
 |---|---|

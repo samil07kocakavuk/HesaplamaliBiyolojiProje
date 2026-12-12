@@ -27,13 +27,14 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 ## Test Sonuçları
 
-Son çalıştırma (2026-11-30):
+Son çalıştırma (2026-12-12):
 
-- `pytest tests/backend -q` → **42 passed**, 1 Starlette deprecation warning
+- `pytest tests/backend -q` → **43 passed**, 1 Starlette deprecation warning
 - `ruff check src/backend tests scripts` → **All checks passed**
 - `npx tsc --noEmit` → **başarılı**
 - `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
-- `npm run test:e2e` → **2 passed** (Playwright/Chromium; katalog 30→60, tek analiz oyu, kaynak metni yok, kategori switch)
+- `npm run test:e2e` → **2 passed** (Playwright/Chromium; yeni sidebar/raflar, önizleme, tema ve ülke seçici)
+- SonarCloud Quality Gate → **OK**; reliability/security/maintainability **1**, duplication **%0.6**, yeni bug/vulnerability **0**
 - PostgreSQL migration testi → eski `media_items` şemasındaki film kaydı korundu; `source`, `external_id`, nullable `tmdb_id` ve `(category, source, external_id)` unique index oluştu; aynı sayısal ID ile dizi kaydı eklendi
 - Gerçek kaynak smoke → TMDB TV “Breaking Bad” 8 review, Trakt show 30 yorum, Steam “ELDEN RING” 30 yorum; Steam detay yılı 2022
 - Gemini Google Search grounding → mevcut API anahtarında **429 kota**; özellik varsayılan kapalı ve analiz akışını bloklamıyor

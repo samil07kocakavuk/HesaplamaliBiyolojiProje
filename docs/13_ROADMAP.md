@@ -1,54 +1,28 @@
 # MediaPulse — Kalan İşler ve Devam Planı
 
-Son güncelleme: 2026-11-30
+Son güncelleme: 2026-12-12
 
 ## Mevcut Durum
 
-- Son commit: `3d9bc72 feat: add media facts, HLTB durations, and polish analysis layout`
-- `main`, `origin/main`'in **1 commit önünde**; bu commit henüz push edilmedi.
-- Bir önceki commit `3549287` için GitHub Actions **yeşil**:
-  `https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/46474154623`
-- Backend: **42 test geçiyor**, Ruff temiz.
+- Son commit: `3ecd9fd fix: bound catalog and discovery page loops`
+- `main` = `origin/main`; çalışma ağacı temiz.
+- Son CI: ✅ `https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/48959666880`
+- Backend: **43 test geçiyor**, Ruff temiz.
 - Frontend: TypeScript/Next build başarılı; **2 Playwright E2E** geçiyor.
+- SonarCloud Quality Gate: **OK**.
 - Yerel Docker stack çalışıyor: `http://localhost:3000`, `http://localhost:8000/health`.
-- Özellikler: film/dizi/oyun, sayfalı katalog, yayın filtresi, kategori switch, analiz, tek geri bildirim, benzer içerik kartları, yaş/tür/süre/platform künyesi, HLTB süreleri.
+- Özellikler: yeni sidebar/raflar/bento UI, film/dizi/oyun keşfi, katalog, önizleme, analiz, tek geri bildirim, künye/HLTB.
 - Kaynak URL’leri UI’da gösterilmiyor.
 - Web araştırması mevcut anahtarda 429 nedeniyle kapalı; Reddit erişimi yok.
+- **Eksik P0:** canlı deploy, gerçek `SUBMISSION.json` URL’leri, demo videosu ve teslim paketi.
 
-## P0 — Yarın İlk İşler
+## P0 — Teslimden Önce
 
-- [ ] `3d9bc72` commit’ini push et ve yeni CI koşusunu doğrula.
-  - [ ] Frontend E2E, backend testleri ve Docker adımlarının yeşil olduğunu gör.
-  - [ ] Gerçek `ci_run_url` değerini not et.
-- [ ] Deploy hedefini kesinleştir: Render backend + Vercel frontend + Neon PostgreSQL (alternatif: HF Space backend).
-- [ ] Canlı ortam env değerlerini gir:
-  - `DATABASE_URL`, `TMDB_READ_TOKEN`/`TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY`, `ADMIN_TOKEN`, `CORS_ORIGINS`.
-  - `GEMINI_WEB_SEARCH_ENABLED=false` (kota açılana kadar).
-  - `HLTB_ENABLED=true`.
-- [ ] Üretim PostgreSQL migration’ını `scripts/start.sh` / `scripts/init_db.py` ile çalıştır.
-- [ ] Canlı smoke:
-  - [ ] `/health` 200.
-  - [ ] `/api/catalog?category=movie|series|game&offset=0&limit=30` 30’ar kart.
-  - [ ] Film, dizi ve oyun araması.
-  - [ ] Film/dizi/oyun analizi; künye + HLTB + tek oy.
-  - [ ] Cache hit.
-  - [ ] Kaynak metni görünmüyor.
-- [ ] `SUBMISSION.json` gerçek değerlerle güncelle:
-  - [ ] `live_url`
-  - [ ] `health_endpoint`
-  - [ ] `ci_run_url`
-  - [ ] `demo_video_url`
-  - [ ] ekip `student_id` ve `role` alanları
-- [ ] 3–5 dakikalık demo videosu kaydet:
-  - [ ] İlk 20 saniyede canlı URL.
-  - [ ] Film/dizi/oyun ana akışı.
-  - [ ] Hata/yetersiz yorum senaryosu.
-  - [ ] Yeşil CI ekranı.
-  - [ ] Proje dizini ve AI çalışma günlüğü.
-- [ ] Teslim paketini üret:
-  - [ ] Güncel `repo_bundle.txt` (repomix/gitingest).
-  - [ ] Güncel `git_history.txt`.
-  - [ ] `EkipAdi_Teslim.zip` içinde 3 dosya.
+- [ ] Canlı deployment tamamla ve `/health` doğrula.
+- [ ] Film/dizi/oyun, katalog, önizleme, HLTB ve tek oy smoke testlerini canlıda çalıştır.
+- [ ] `SUBMISSION.json` içindeki deploy/demo/öğrenci/rol alanlarını gerçek bilgilerle doldur.
+- [ ] Demo videosunu yükle.
+- [ ] `repo_bundle.txt`, `git_history.txt` ve teslim zip’ini üret.
 
 ## P1 — Teknik Dayanıklılık
 
