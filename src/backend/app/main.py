@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .api import router
+from .auth import router as auth_router
 from .config import get_settings
 from .dependencies import get_session
 from .discovery import router as discovery_router
@@ -30,6 +31,7 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(discovery_router)
+app.include_router(auth_router)
 
 
 @app.get("/health")

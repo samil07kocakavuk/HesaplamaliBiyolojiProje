@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     admin_token: str = ""
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    auth_secret_key: str = "mediapulse-dev-secret-change-in-prod"
+    auth_token_ttl_hours: int = 168
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
