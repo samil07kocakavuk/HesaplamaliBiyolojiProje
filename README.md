@@ -23,6 +23,7 @@ MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca p
 - **İzledikten sonra detaylar:** foreshadowing, küçük göndermeler ve fark edilmemiş detaylar; yorum kaynaklı veya AI genel bilgisi etiketiyle
 - Olumlu/olumsuz temalar ve topluluk özeti
 - Analiz başına tek “Faydalı / Faydalı değil” geri bildirimi
+- **Kişisel profil ve kullanıcı hesabı (`/auth`, `/profile`):** misafir giriş zorunluluğu olmadan doğrudan gezinme; favoriye ekleme veya üst bardan giriş/kayıt (e-posta/şifre + Google OAuth); *Favorilerim*, *Sonra İzle/Oyna* ve *Tamamlananlar* listeleri; *Takip Edilen Dizilerde Yeni Bölümler* bildirimleri; favori ve son aramalara göre kişiselleştirilmiş öneri rafları
 - Belirgin, büyük arama kutusu; AI çalışırken animasyonlu yükleme durumu
 - Türkçe/İngilizce analiz
 - 24 saatlik PostgreSQL cache
@@ -102,6 +103,8 @@ cp .env.example .env
 | `GEMINI_API_KEY` | aistudio.google.com/apikey |
 | `GEMINI_WEB_SEARCH_ENABLED` | Google Search grounding kotası varsa `true` |
 | `HLTB_ENABLED` | HowLongToBeat oyun süreleri için `true` |
+| `AUTH_SECRET_KEY` | JWT oturum imzalama anahtarı (üretimde rastgele güçlü değer) |
+| `GOOGLE_CLIENT_ID` | Google Cloud Console → OAuth 2.0 Client ID (yapıştırıldığında Google ile giriş otomatik aktifleşir) |
 
 Steam arama, detay ve yorum uç noktaları için ayrı anahtar gerekmez; Steam anonim isteklerde daha düşük rate limit uygular.
 
@@ -162,6 +165,17 @@ cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 | GET | `/api/analyses?limit=20` | Son analizler |
 | POST | `/api/analysis-feedback` | Analize tek anonim oy |
 | GET | `/api/analysis-feedback/{analysis_id}` | Analiz oy sayıları |
+| GET | `/api/auth/config` | Google OAuth yapılandırma durumu |
+| POST | `/api/auth/register` | E-posta ve şifre ile yeni kullanıcı kaydı |
+| POST | `/api/auth/login` | E-posta ve şifre ile oturum açma |
+| POST | `/api/auth/google` | Google OAuth (`id_token` / `access_token`) ile giriş |
+| GET / PATCH | `/api/auth/me` | Aktif kullanıcı profili görüntüleme ve güncelleme |
+| POST | `/api/auth/change-password` | Şifre güncelleme ve oturum yenileme |
+| GET / PUT / DELETE | `/api/profile/library` | Favori, *Sonra İzle/Oyna* ve *Tamamlandı* listesi yönetimi |
+| GET / POST / DELETE | `/api/profile/favorites` | Hızlı favori ekleme, çıkarma ve listeleme |
+| GET / POST / DELETE | `/api/profile/history` | Arama ve analiz geçmişi listeleme / silme |
+| GET | `/api/profile/episodes` | Favori dizilerde son çıkan ve yaklaşan yeni bölümler + bildirim sayacı |
+| GET | `/api/profile/recommendations` | Favori ve son aramalara göre kişiselleştirilmiş öneri rafları |
 
 Analiz isteği:
 
