@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from src.backend.app import personalization
 from src.backend.app.integrations import hltb, steam, youtube
 
 
@@ -15,4 +16,6 @@ def _clear_integration_caches() -> None:
     steam._STEAMSPY_INDEX_CACHE = None
     hltb._HLTB_CACHE.clear()
     youtube._TRAILER_CACHE.clear()
+    personalization._tv_episode_cache.clear()
+    personalization._rec_cache.clear()
     yield
