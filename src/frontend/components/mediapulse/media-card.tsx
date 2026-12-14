@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Film, Gamepad2, Tv } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Film, Gamepad2, Heart, Tv } from "lucide-react";
 
+import {
+  mediaLibraryKey,
+  useAuth,
+} from "@/components/mediapulse/auth-provider";
 import type { Category, Media } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -30,9 +34,29 @@ export function MediaCard({
   disabled?: boolean;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [favBusy, setFavBusy] = useState(false);
+  const { libraryMap, toggleFavorite } = useAuth();
+  const libEntry = libraryMap[mediaLibraryKey(item.category, item.external_id)];
+  const isFavorite = Boolean(libEntry?.is_favorite);
+  const listStatus = libEntry?.list_status ?? "none";
+
   const year = item.release_date ? item.release_date.slice(0, 4) : "";
   const Icon = categoryIcons[item.category];
   const showImage = Boolean(item.image_url) && !imgFailed;
+
+  async function handleCardFavorite(event: React.MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    event.preventDefault();
+    if (favBusy) return;
+    setFavBusy(true);
+    try {
+      await toggleFavorite(item);
+    } catch {
+      // Handled gracefully
+    } finally {
+      setFavBusy(false);
+    }
+  }
 
   if (compact) {
     return (
@@ -98,7 +122,7 @@ export function MediaCard({
   }
 
   return (
-    <div role="listitem" className={className}>
+    <div role="listitem" className={cn("relative group/card", className)}>
       <button
         type="button"
         aria-pressed={selected}
@@ -142,6 +166,23 @@ export function MediaCard({
               <Check className="size-3.5 stroke-[2.75]" />
             </span>
           )}
+
+          {!selected && listStatus !== "none" && (
+            <span
+              className={cn(
+                "absolute top-2 right-2 grid size-6 place-items-center rounded-full border border-white/15 bg-zinc-950/75 shadow-sm backdrop-blur-sm",
+                listStatus === "completed"
+                  ? "text-emerald-400"
+                  : "text-amber-400",
+              )}
+            >
+              {listStatus === "completed" ? (
+                <CheckCircle2 className="size-3.5" />
+              ) : (
+                <Bookmark className="size-3 fill-current" />
+              )}
+            </span>
+          )}
         </span>
 
         <span className="media-meta flex min-w-0 flex-col gap-0.5 px-0.5">
@@ -159,6 +200,26 @@ export function MediaCard({
             </span>
           )}
         </span>
+      </button>
+
+      {/* Sibling Floating Favorite Button (valid semantic HTML, redirects guest to /auth) */}
+      <button
+        type="button"
+        data-testid={`card-favorite-${item.category}-${item.external_id}`}
+        aria-label={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
+        aria-pressed={isFavorite}
+        disabled={favBusy || disabled}
+        onClick={handleCardFavorite}
+        className={cn(
+          "absolute top-2 left-2 z-10 grid size-7 place-items-center rounded-full border backdrop-blur-md transition-all duration-150 cursor-pointer focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isFavorite
+            ? "border-rose-500/50 bg-zinc-950/80 text-rose-500 opacity-100 shadow-sm"
+            : "border-white/20 bg-zinc-950/70 text-zinc-100 opacity-0 group-hover/card:opacity-100 max-sm:opacity-95 hover:scale-105 hover:text-rose-400",
+        )}
+      >
+        <Heart
+          className={cn("size-3.5", isFavorite && "fill-rose-500 text-rose-500")}
+        />
       </button>
     </div>
   );

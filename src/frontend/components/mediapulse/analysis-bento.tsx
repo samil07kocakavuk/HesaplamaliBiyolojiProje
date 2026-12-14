@@ -30,6 +30,7 @@ import {
 } from "@/components/mediapulse/brand-icons";
 import { CastPortraitGallery } from "@/components/mediapulse/cast-rail";
 import { HlsVideo } from "@/components/mediapulse/hls-video";
+import { MediaLibraryActions } from "@/components/mediapulse/library-actions";
 import { MediaCard } from "@/components/mediapulse/media-card";
 import { CommunityVerdictCard } from "@/components/mediapulse/verdict-card";
 import { Badge } from "@/components/ui/badge";
@@ -263,6 +264,8 @@ export function ExpandedMediaHero({
                 </span>
               )}
             </div>
+
+            <MediaLibraryActions media={selected} language={language} />
 
             {/* Official Clearlogo Title (Backgroundless with subtle optical drop-shadow) */}
             <div className="space-y-1.5">

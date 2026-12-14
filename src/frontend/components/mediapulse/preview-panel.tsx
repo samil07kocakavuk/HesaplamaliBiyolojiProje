@@ -38,6 +38,7 @@ import {
 } from "@/components/mediapulse/cast-rail";
 import { ErrorStateCard } from "@/components/mediapulse/error-state";
 import { HlsVideo } from "@/components/mediapulse/hls-video";
+import { MediaLibraryActions } from "@/components/mediapulse/library-actions";
 import { CommunityVerdictCard } from "@/components/mediapulse/verdict-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -347,6 +348,9 @@ export function PreviewPanel({
                 )}
               </div>
             )}
+
+            {/* Personal Library Actions: Favorite + Watchlist + Completed */}
+            <MediaLibraryActions media={selected} language={language} />
 
             {/* Skeleton while fetching rich preview */}
             {previewLoading && !preview && (
