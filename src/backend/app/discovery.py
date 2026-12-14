@@ -24,8 +24,9 @@ from .api import (
     MediaSearchItem,
     SupportedLanguage,
 )
+from .auth import get_optional_user
 from .config import Settings, get_settings
-from .db import CachedPayload
+from .db import CachedPayload, User
 from .dependencies import (
     get_session,
     get_steam_client,
@@ -38,6 +39,7 @@ from .integrations.steam import SteamClient, SteamError
 from .integrations.tmdb import TMDBClient, TMDBError
 from .integrations.youtube import YouTubeClient
 from .models import Category, Media, is_released, release_year
+from .profile import record_search_history
 from .services.cache import get_cached_analysis, get_media_item
 from .text import clean_text
 
@@ -1731,7 +1733,15 @@ async def discover_media(
     limit: int = Query(default=24, ge=1, le=60),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
+    session: AsyncSession = Depends(get_session),
+    user: User | None = Depends(get_optional_user),
 ) -> CatalogPage:
+    if offset == 0 and q.strip() and user is not None and user.history_enabled:
+        try:
+            await record_search_history(session, user, category, q.strip())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Keşif arama geçmişi kaydedilemedi: %s", exc)
+
     reg = region.upper()
     cur_year = date.today().year
     if year_from is not None:

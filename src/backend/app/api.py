@@ -15,9 +15,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .analysis import Analysis, AnalysisError, SimilarMedia, summarize
+from .auth import get_optional_user
 from .config import Settings, get_settings
 from .db import Analysis as AnalysisRow
-from .db import AnalysisFeedback, UsageEvent
+from .db import AnalysisFeedback, UsageEvent, User
 from .dependencies import (
     get_http_client,
     get_rate_limiter,
@@ -34,6 +35,7 @@ from .integrations.tmdb import TMDBClient, TMDBError
 from .integrations.trakt import TraktClient
 from .integrations.youtube import YouTubeClient
 from .models import Category, Comment, Media, MediaSource, release_year
+from .profile import record_analyze_history, record_search_history
 from .services.aggregate import dedupe_comments
 from .services.cache import (
     get_cached_analysis,
@@ -145,6 +147,8 @@ async def search_media(
     year: int | None = Query(default=None, ge=1888, le=2100),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
+    session: AsyncSession = Depends(get_session),
+    user: User | None = Depends(get_optional_user),
 ) -> list[MediaSearchItem]:
     try:
         media = (
@@ -154,6 +158,12 @@ async def search_media(
         )
     except (TMDBError, SteamError, httpx.HTTPError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    if user is not None and user.history_enabled:
+        try:
+            await record_search_history(session, user, category, q)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Arama geçmişi kaydedilemedi: %s", exc)
 
     return [_search_item(item) for item in media]
 
@@ -388,6 +398,7 @@ async def analyze(
     http: httpx.AsyncClient = Depends(get_http_client),
     settings: Settings = Depends(get_settings),
     limiter: SlidingWindowLimiter = Depends(get_rate_limiter),
+    user: User | None = Depends(get_optional_user),
 ) -> AnalysisResponse:
     forwarded = request.headers.get("x-forwarded-for", "")
     client_ip = forwarded.split(",")[0].strip() or (
@@ -412,6 +423,19 @@ async def analyze(
             settings.gemini_model,
         )
         if cached is not None:
+            if user is not None and user.history_enabled:
+                try:
+                    await record_analyze_history(
+                        session,
+                        user,
+                        category=payload.category,
+                        source=media_row.source,
+                        external_id=media_row.external_id,
+                        title=media_row.title,
+                        release_date=str(media_row.release_year or ""),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Analiz geçmişi kaydedilemedi: %s", exc)
             return AnalysisResponse(
                 analysis_id=cached.id,
                 cached=True,
@@ -441,6 +465,20 @@ async def analyze(
         settings.gemini_model,
     )
     if cached is not None:
+        if user is not None and user.history_enabled:
+            try:
+                await record_analyze_history(
+                    session,
+                    user,
+                    category=media.category,
+                    source=media.source,
+                    external_id=media.external_id,
+                    title=media.title,
+                    release_date=media.release_date,
+                    image_url=media.image_url,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Analiz geçmişi kaydedilemedi: %s", exc)
         return AnalysisResponse(
             analysis_id=cached.id,
             cached=True,
@@ -538,6 +576,20 @@ async def analyze(
         total_tokens=int(usage.get("totalTokenCount", 0)),
         cost_usd_ticks=0,
     )
+    if user is not None and user.history_enabled:
+        try:
+            await record_analyze_history(
+                session,
+                user,
+                category=media.category,
+                source=media.source,
+                external_id=media.external_id,
+                title=media.title,
+                release_date=media.release_date,
+                image_url=media.image_url,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Analiz geçmişi kaydedilemedi: %s", exc)
     return AnalysisResponse(
         analysis_id=saved.id,
         cached=False,
