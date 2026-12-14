@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 
 from howlongtobeatpy import HowLongToBeat
+
+_HLTB_CACHE: dict[str, tuple[float, dict[str, float] | None]] = {}
+_HLTB_TTL_SECONDS = 86400
 
 
 def _normalize(value: str) -> str:
@@ -12,6 +16,11 @@ def _normalize(value: str) -> str:
 
 async def lookup_hltb(title: str, timeout: float = 12) -> dict[str, float] | None:
     """Best-effort HowLongToBeat lookup; never blocks an analysis indefinitely."""
+    cache_key = _normalize(title)
+    cached = _HLTB_CACHE.get(cache_key)
+    if cached is not None and time.monotonic() - cached[0] < _HLTB_TTL_SECONDS:
+        return dict(cached[1]) if cached[1] else None
+
     results = []
     for query in dict.fromkeys((title.title(), title)):
         try:
@@ -23,6 +32,7 @@ async def lookup_hltb(title: str, timeout: float = 12) -> dict[str, float] | Non
         if results:
             break
     if not results:
+        _HLTB_CACHE[cache_key] = (time.monotonic(), None)
         return None
     normalized = _normalize(title)
     entry = next(
@@ -35,5 +45,7 @@ async def lookup_hltb(title: str, timeout: float = 12) -> dict[str, float] | Non
         "completionist": float(getattr(entry, "completionist", 0) or 0),
     }
     if not any(values.values()):
+        _HLTB_CACHE[cache_key] = (time.monotonic(), None)
         return None
-    return values
+    _HLTB_CACHE[cache_key] = (time.monotonic(), values)
+    return dict(values)

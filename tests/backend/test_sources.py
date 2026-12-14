@@ -242,35 +242,39 @@ async def test_steam_search_details_and_reviews() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request.url.path)
-        if request.url.path.endswith("/storesearch/"):
-            return httpx.Response(
-                200,
-                json={
-                    "items": [
-                        {
-                            "type": "app",
-                            "id": 1245620,
-                            "name": "ELDEN RING",
-                            "tiny_image": "https://cdn.example/elden.jpg",
-                        }
-                    ]
-                },
-            )
-        if request.url.path.endswith("/appdetails"):
+        if request.url.path.endswith("/api.php"):
             return httpx.Response(
                 200,
                 json={
                     "1245620": {
-                        "success": True,
-                        "data": {
-                            "type": "game",
-                            "name": "ELDEN RING",
-                            "release_date": {"date": "Feb 25, 2022"},
-                            "header_image": "https://cdn.example/header.jpg",
-                        },
+                        "appid": 1245620,
+                        "name": "ELDEN RING",
+                        "developer": "FromSoftware, Inc.",
+                        "publisher": "Bandai Namco Entertainment",
+                        "positive": 1000,
+                        "ccu": 100,
                     }
                 },
             )
+        if request.url.path.endswith("/GetItems/v1/"):
+            return httpx.Response(200, json={"response": {"store_items": [
+                {
+                    "appid": 1245620,
+                    "item_type": 0,
+                    "name": "ELDEN RING",
+                    "assets": {
+                        "asset_url_format": "steam/apps/1245620/${FILENAME}?t=1",
+                        "header": "header.jpg",
+                    },
+                    "release": {"steam_release_date": 1645747200},
+                    "basic_info": {
+                        "short_description": "A vast action RPG.",
+                        "developers": [{"name": "FromSoftware, Inc."}],
+                        "publishers": [{"name": "Bandai Namco Entertainment"}],
+                    },
+                    "platforms": {"windows": True},
+                }
+            ]}})
         if request.url.path.endswith("/GetAppReviews/v1/"):
             payload = json.loads(request.url.params["input_json"])
             assert payload["appid"] == 1245620
@@ -391,53 +395,21 @@ async def test_catalog_adapters_return_images_and_dedupe_games() -> None:
                     ]
                 },
             )
-        if request.url.path.endswith("/appdetails"):
-            app_id = request.url.params["appids"]
-            names = {"10": "Featured Game", "11": "Second Game"}
-            images = {
-                "10": "https://cdn.example/game.jpg",
-                "11": "https://cdn.example/second.jpg",
-            }
+        if request.url.path.endswith("/api.php"):
             return httpx.Response(
                 200,
                 json={
-                    app_id: {
-                        "success": True,
-                        "data": {
-                            "type": "game",
-                            "name": names[app_id],
-                            "release_date": {"date": "2024"},
-                            "header_image": images[app_id],
-                        },
-                    }
-                },
-            )
-        if request.url.path.endswith("/featuredcategories"):
-            return httpx.Response(
-                200,
-                json={
-                    "top_sellers": {
-                        "items": [
-                            {
-                                "id": 10,
-                                "name": "Featured Game",
-                                "header_image": "https://cdn.example/game.jpg",
-                            }
-                        ]
+                    "10": {
+                        "appid": 10,
+                        "name": "Featured Game",
+                        "positive": 100,
+                        "ccu": 10,
                     },
-                    "specials": {
-                        "items": [
-                            {
-                                "id": 10,
-                                "name": "Duplicate Game",
-                                "header_image": "https://cdn.example/duplicate.jpg",
-                            },
-                            {
-                                "id": 11,
-                                "name": "Second Game",
-                                "large_capsule_image": "https://cdn.example/second.jpg",
-                            },
-                        ]
+                    "11": {
+                        "appid": 11,
+                        "name": "Second Game",
+                        "positive": 90,
+                        "ccu": 9,
                     },
                 },
             )
@@ -453,7 +425,7 @@ async def test_catalog_adapters_return_images_and_dedupe_games() -> None:
     assert movies[0].image_url == "https://image.tmdb.org/t/p/w500/movie.jpg"
     assert series[0].category == "series"
     assert [game.external_id for game in games] == ["10", "11"]
-    assert games[0].image_url == "https://cdn.example/game.jpg"
+    assert games[0].image_url.endswith("/steam/apps/10/header.jpg")
 
 
 @pytest.mark.asyncio
@@ -484,34 +456,37 @@ async def test_future_tmdb_and_steam_items_are_hidden() -> None:
     assert [movie.title for movie in movies] == ["Released Film"]
 
     def steam_handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/storesearch/"):
-            return httpx.Response(
-                200,
-                json={
-                    "items": [
-                        {
-                            "type": "app",
-                            "id": 99,
-                            "name": "Coming Soon Game",
-                            "tiny_image": "https://cdn.example/soon.jpg",
-                        }
-                    ]
-                },
-            )
-        if request.url.path.endswith("/appdetails"):
+        if request.url.path.endswith("/api.php"):
             return httpx.Response(
                 200,
                 json={
                     "99": {
-                        "success": True,
-                        "data": {
-                            "type": "game",
-                            "name": "Coming Soon Game",
-                            "release_date": {
-                                "coming_soon": True,
-                                "date": "Coming soon",
-                            },
-                        },
+                        "appid": 99,
+                        "name": "Coming Soon Game",
+                        "developer": "Studio",
+                        "publisher": "Publisher",
+                        "positive": 1,
+                        "ccu": 1,
+                    }
+                },
+            )
+        if request.url.path.endswith("/GetItems/v1/"):
+            return httpx.Response(
+                200,
+                json={
+                    "response": {
+                        "store_items": [
+                            {
+                                "appid": 99,
+                                "item_type": 0,
+                                "name": "Coming Soon Game",
+                                "release": {"steam_release_date": 4102444800},
+                                "basic_info": {
+                                    "developers": [{"name": "Studio"}],
+                                    "publishers": [{"name": "Publisher"}],
+                                },
+                            }
+                        ]
                     }
                 },
             )
@@ -636,26 +611,27 @@ async def test_steam_facts_include_age_reasons_and_steam() -> None:
         return httpx.Response(
             200,
             json={
-                "1245620": {
-                    "success": True,
-                    "data": {
-                        "type": "game",
-                        "name": "ELDEN RING",
-                        "genres": [
-                            {"description": "Action"},
-                            {"description": "RPG"},
-                        ],
-                        "required_age": "16",
-                        "content_descriptors": {
-                            "notes": "Contains violence and in-game purchases."
-                        },
-                        "ratings": {
-                            "pegi": {
+                "response": {
+                    "store_items": [
+                        {
+                            "appid": 1245620,
+                            "item_type": 0,
+                            "name": "ELDEN RING",
+                            "basic_info": {
+                                "developers": [{"name": "FromSoftware, Inc."}],
+                                "publishers": [{"name": "Bandai Namco"}],
+                            },
+                            "game_rating": {
+                                "agency": 2,
                                 "rating": "16",
-                                "descriptors": "Violence\r\nIn-Game Purchases",
-                            }
-                        },
-                    },
+                                "required_age": 16,
+                                "descriptors": [
+                                    "Violence",
+                                    "In-Game Purchases",
+                                ],
+                            },
+                        }
+                    ]
                 }
             },
         )
@@ -664,7 +640,6 @@ async def test_steam_facts_include_age_reasons_and_steam() -> None:
         client = SteamClient(http, Settings())
         facts = await client.facts(1245620)
 
-    assert facts.genres == ["Action", "RPG"]
     assert facts.age_rating == "16+"
     assert "Violence" in facts.age_reasons
     assert "In-Game Purchases" in facts.age_reasons

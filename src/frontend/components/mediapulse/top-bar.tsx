@@ -16,6 +16,7 @@ import {
 import { CountryFlag } from "@/components/mediapulse/brand-icons";
 import { MediaPulseLogo } from "@/components/mediapulse/logo";
 import { Button } from "@/components/ui/button";
+import { fetchWithRetry } from "@/lib/api";
 import { LANGUAGE_OPTIONS, UI_TEXT } from "@/lib/i18n";
 import type {
   Category,
@@ -132,22 +133,28 @@ export function TopBar({
       return;
     }
     let cancelled = false;
+    let controller: AbortController | null = null;
     setSuggestLoading(true);
     const timer = window.setTimeout(async () => {
+      controller = new AbortController();
       try {
         const params = new URLSearchParams({
           q: trimmed,
           category,
           language,
         });
-        const res = await fetch(`${API_URL}/api/suggest?${params}`);
+        const res = await fetchWithRetry(
+          `${API_URL}/api/suggest?${params}`,
+          { signal: controller.signal },
+          { attempts: 2, baseDelayMs: 200 },
+        );
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as SuggestResponse;
         if (!cancelled) {
           setSuggestions(data);
         }
       } catch {
-        // Ignore transient network errors during typing
+        // Ignore aborted and transient network requests during typing
       } finally {
         if (!cancelled) setSuggestLoading(false);
       }
@@ -155,6 +162,7 @@ export function TopBar({
 
     return () => {
       cancelled = true;
+      controller?.abort();
       window.clearTimeout(timer);
     };
   }, [query, category, language]);

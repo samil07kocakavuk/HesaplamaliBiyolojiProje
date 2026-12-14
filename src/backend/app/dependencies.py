@@ -17,7 +17,11 @@ from .services.limits import SlidingWindowLimiter
 
 
 async def get_http_client() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient(timeout=180.0, follow_redirects=True) as client:
+    async with httpx.AsyncClient(
+        timeout=180.0,
+        follow_redirects=True,
+        headers={"User-Agent": "MediaPulse/0.1"},
+    ) as client:
         yield client
 
 

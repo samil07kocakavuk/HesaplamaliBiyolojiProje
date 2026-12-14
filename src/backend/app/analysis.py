@@ -524,6 +524,10 @@ async def summarize(
         usage["model_used"] = model
         return analysis, usage
 
+    if last_response is not None:
+        last_response.raise_for_status()
+    raise AnalysisError("Gemini için kullanılabilir model bulunamadı.")
+
 
 _KEYWORD_TRANSLATION_CACHE: dict[tuple[str, tuple[str, ...]], list[str]] = {}
 _MAX_KEYWORD_CACHE = 500
@@ -590,7 +594,3 @@ async def translate_keywords(
         except Exception:  # noqa: BLE001
             continue
     return keywords
-
-    if last_response is not None:
-        last_response.raise_for_status()
-    raise AnalysisError("Gemini için kullanılabilir model bulunamadı.")

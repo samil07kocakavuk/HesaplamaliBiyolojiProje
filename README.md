@@ -7,7 +7,8 @@ Film, dizi ve oyunlar hakkındaki gerçek izleyici/oyuncu yorumlarını TMDB, Tr
 MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca puan değil, **insanların neyi neden sevdiğini veya eleştirdiğini** gösterir. Yorumlar resmi veya genel erişime açık API’lerden alınır; Gemini yalnızca temizlenmiş yorumları özetler. Modelin uydurduğu kaynak URL’leri kabul edilmez.
 
 - Kategori switch’li büyük katalog: yayınlanmış film/dizi/oyunlar, posterli grid; her kaydırmada sunucudan 30 yeni kart
-- Film ve dizi arama (TMDB), oyun arama (Steam Store API) — görselli sonuç ızgarası
+- Film ve dizi arama (TMDB), oyun ve geliştirici/yayıncı arama (SteamSpy + Steam StoreBrowse) — görselli sonuç ızgarası
+- Oyun fragmanları: YouTube Data API; yoksa Steam StoreBrowse fragmanı
 - Katalog veya arama kartına tıkla → yorum analizini otomatik başlat
 - Film/dizi için TMDB review’ları, Trakt yorumları ve YouTube yorumları
 - Oyun için Steam kullanıcı incelemeleri ve YouTube yorumları
@@ -172,15 +173,15 @@ Analiz isteği:
 }
 ```
 
-`external_id` film/dizi için TMDB kimliği, oyun için Steam AppID’dir. Arama ve katalog yanıtları `category`, `source`, `external_id`, `title`, `release_date` ve `image_url` alanlarını döner. Steam arama sonuçları AppDetails ile doğrulanır; oyun kataloğu önce SteamSpy popüler listelerinden (2 hafta / tüm zamanlar; ccu/positive sırası), sonra CheapShark Steam fırsat sayfalarından alınır; oyun kapakları 460×215 Steam header görseliyle gösterilir; donanım/DLC başlıkları ve gelecek çıkışlı oyunlar elenir.
+`external_id` film/dizi için TMDB kimliği, oyun için Steam AppID’dir. Arama ve katalog yanıtları `category`, `source`, `external_id`, `title`, `release_date` ve `image_url` alanlarını döner. Oyun araması SteamSpy indeksi üzerinden yerelde yapılır; seçilen AppID’lerin künyesi ve fragmanı resmi `IStoreBrowseService` ile tek batch istekte alınır. Böylece Steam mağaza HTML/arama uçlarına istek atılmaz. Oyun fragmanı öncelikle YouTube Data API’den, yoksa Steam StoreBrowse’dan gelir; oyun kataloğu önce SteamSpy popüler listelerinden (2 hafta / tüm zamanlar; ccu/positive sırası), sonra CheapShark Steam fırsat sayfalarından alınır; oyun kapakları 460×215 Steam header görseliyle gösterilir; donanım/DLC başlıkları ve gelecek çıkışlı oyunlar elenir.
 
 ## Veri ve Sınırlamalar
 
 - Yorumlar yalnızca erişilebilen kamusal kaynaklardan gelir; kaynak URL’leri analiz ekranında gösterilmez.
 - Film/dizi için TMDB + Trakt + YouTube; oyun için Steam + YouTube kullanılır.
 - Steam anonim yorum API’si rate limit uygulayabilir; uygulama 429’u kaynak hatası olarak raporlar.
-- Steam arama öğeleri AppDetails ile doğrulanır; Popüler oyun sayfaları SteamSpy sıralamasıyla, sonrası CheapShark fırsatlarıyla gelir; başlık filtresi, Steam AppID ve çıkış tarihi kullanılır. Steam Machine/Deck, soundtrack, sezon pası ve benzeri oyun-dışı kayıtlar elenir.
-- Katalog tüm arşiv değil, TMDB popüler film/dizileri, SteamSpy popüler oyunları ve CheapShark Steam fırsatlarından oluşan bir seçkidir. Çıkış tarihi gelecekte olan veya Steam’de “coming soon” olan içerikler katalog, arama ve benzer önerilerden çıkarılır; tüm yayınlanmış içerikler arama kutusuyla bulunabilir.
+- Steam arama ve künye akışı SteamSpy indeksi + resmi `IStoreBrowseService` batch çağrısıyla çalışır; mağaza HTML/arama uçlarına ve AppDetails’a bağımlı değildir. Popüler SteamSpy indeksi ilk 1000 oyunu kapsar. Oyun fragmanı YouTube Data API’den, yoksa StoreBrowse’dan gelir.
+- Katalog tüm arşiv değil, TMDB popüler film/dizileri, SteamSpy popüler oyunları ve CheapShark Steam fırsatlarından oluşan bir seçkidir. Çıkış tarihi gelecekte olan veya Steam’de “coming soon” olan içerikler katalog, arama ve benzer önerilerden çıkarılır; Steam oyun araması SteamSpy’nin popüler ilk 1000 kaydıyla sınırlıdır.
 - Google Search grounding bu projede mevcut anahtarda **429 kota** döndüğü için varsayılan olarak kapalıdır; `GEMINI_WEB_SEARCH_ENABLED=true` ve uygun kota ile ek web kaynakları toplanır.
 - Steam/TMDB/Trakt/YouTube kitleleri tüm izleyicileri veya oyuncuları temsil etmez.
 - Kaynakların silinmesi/yenilenmesi durumunda özet eskiyebilir; cache 24 saatle sınırlıdır.

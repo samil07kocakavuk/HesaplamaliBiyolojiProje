@@ -109,7 +109,7 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 | GET | `/api/suggest?category=&q=` | Kişi/stüdyo arama önerileri | `200 {media,people,studios}` | `400` boş sorgu |
 | GET | `/api/discover?category=&...` | Filtreli, sayfalı keşif akışı | `200 {category,items,next_offset,has_more}` | `400` geçersiz filtre, `502` kaynak hatası |
 | GET | `/api/preview/{category}/{external_id}` | Analiz öncesi zengin önizleme | `200 {media,facts,cast,recommended,...}` | `404` medya/kaynak yok, `502` kaynak hatası |
-| GET | `/api/search?category=movie\|series\|game&q=&year=` | TMDB film/dizi veya Steam oyun arama | `200 [{category,source,external_id,title,release_date,image_url}]` | `400` boş/geçersiz sorgu, `502` kaynak hatası |
+| GET | `/api/search?category=movie\|series\|game&q=&year=` | TMDB film/dizi veya Steam oyun/geliştirici/yayıncı arama | `200 [{category,source,external_id,title,release_date,image_url}]` | `400` boş/geçersiz sorgu, `502` kaynak hatası |
 | POST | `/api/analyses` | Seçilen medya için analiz başlat/döndür | `200 {analysis_id,cached,result}` | `400` geçersiz istek, `404` medya yok, `422` yetersiz yorum, `429` limit, `503` bütçe/API yok |
 | GET | `/api/analyses/{id}` | Analiz sonucu | `200 {result}` | `404` bulunamadı |
 | GET | `/api/analyses?limit=&offset=` | Son analizler | `200 [{id,title,sentiment,created_at}]` | `400` geçersiz limit |

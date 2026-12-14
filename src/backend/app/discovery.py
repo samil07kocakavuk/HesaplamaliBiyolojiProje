@@ -5,7 +5,7 @@ import html
 import logging
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 from urllib.parse import quote_plus
@@ -30,11 +30,13 @@ from .dependencies import (
     get_session,
     get_steam_client,
     get_tmdb_client,
+    get_youtube_client,
 )
 from .facts import MediaFacts
 from .integrations.hltb import lookup_hltb
 from .integrations.steam import SteamClient, SteamError
 from .integrations.tmdb import TMDBClient, TMDBError
+from .integrations.youtube import YouTubeClient
 from .models import Category, Media, is_released, release_year
 from .services.cache import get_cached_analysis, get_media_item
 from .text import clean_text
@@ -1337,7 +1339,7 @@ async def suggest_entities(
             st for st in KNOWN_GAME_STUDIOS if clean_q.casefold() in st.casefold()
         ][:4]
         try:
-            games = await steam.search_games(clean_q, limit=6, max_candidates=12)
+            games = await steam.suggest_games(clean_q, limit=6)
         except Exception:  # noqa: BLE001
             games = []
         return SuggestResponse(
@@ -1455,20 +1457,49 @@ async def _fetch_tmdb_discover_page(
             return []
         data = resp.json()
         combined = [*(data.get("cast") or []), *(data.get("crew") or [])]
-        combined.sort(
-            key=lambda r: (int(r.get("vote_count") or 0), float(r.get("popularity") or 0)),
-            reverse=True,
-        )
+        wanted_genres = {
+            int(g.strip())
+            for g in genre.replace("|", ",").split(",")
+            if g.strip().isdigit()
+        }
         out: list[Media] = []
         seen: set[str] = set()
+        ratings: dict[str, float] = {}
         for raw in combined:
             rel = raw.get("first_air_date") or ""
             if not is_released(rel):
+                continue
+            yr = release_year(rel)
+            if year_from and (yr is None or yr < year_from):
+                continue
+            if year_to and (yr is None or yr > year_to):
+                continue
+            if wanted_genres and not wanted_genres.intersection(
+                {
+                    int(g)
+                    for g in (raw.get("genre_ids") or [])
+                    if str(g).isdigit()
+                }
+            ):
+                continue
+            if min_rating is not None and float(raw.get("vote_average") or 0) < min_rating:
                 continue
             m = tmdb._media_from_payload(raw, "series")
             if m.external_id not in seen:
                 seen.add(m.external_id)
                 out.append(m)
+                ratings[m.external_id] = float(raw.get("vote_average") or 0)
+        if sort_by == "newest":
+            out.sort(key=lambda m: m.release_date or "", reverse=True)
+        elif sort_by == "rating":
+            out.sort(key=lambda m: ratings.get(m.external_id, 0), reverse=True)
+        elif sort_by == "votes":
+            out.sort(key=lambda m: m.vote_count, reverse=True)
+        else:
+            out.sort(
+                key=lambda m: (m.vote_count, m.popularity),
+                reverse=True,
+            )
         return out[:48]
 
     has_custom_filters = any(
@@ -1584,7 +1615,7 @@ async def _search_with_filters(
     steam: SteamClient,
 ) -> list[Media]:
     if category == "game":
-        items = await steam.search_games(q, limit=24, max_candidates=36)
+        items = await steam.search_games(q, limit=24, max_candidates=24)
         filtered: list[Media] = []
         for item in items:
             yr = release_year(item.release_date)
@@ -2426,6 +2457,7 @@ async def preview_media(
     settings: Settings = Depends(get_settings),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
+    youtube: YouTubeClient = Depends(get_youtube_client),
 ) -> PreviewResponse:
     if not external_id.isdigit():
         raise HTTPException(status_code=400, detail="Geçersiz medya kimliği.")
@@ -2442,17 +2474,11 @@ async def preview_media(
             if category == "game":
                 app_id = int(external_id)
                 steam_lang = STEAM_LANG_MAP.get(language, "english")
-                loc_details_req = steam.http.get(
-                    f"{steam.STORE_URL}/api/appdetails",
-                    params={
-                        "appids": str(app_id),
-                        "l": steam_lang,
-                        "cc": reg.lower(),
-                    },
-                    timeout=8.0,
+                loc_details_req = steam.localized_details(
+                    app_id, language=steam_lang, country=reg
                 )
                 wd_req = _fetch_wikidata_game_credits(steam.http, app_id, language)
-                en_data, loc_resp, wd_info = await asyncio.gather(
+                en_data, loc_data, wd_info = await asyncio.gather(
                     steam._details(app_id),
                     loc_details_req,
                     wd_req,
@@ -2461,22 +2487,17 @@ async def preview_media(
                 if isinstance(en_data, Exception):
                     raise en_data
                 data = dict(en_data)
-                if not isinstance(loc_resp, Exception) and loc_resp.status_code == 200:
-                    loc_payload = (loc_resp.json() or {}).get(str(app_id)) or {}
-                    if loc_payload.get("success") and isinstance(
-                        loc_payload.get("data"), dict
+                if isinstance(loc_data, dict):
+                    for field_k in (
+                        "short_description",
+                        "genres",
+                        "categories",
+                        "price_overview",
+                        "supported_languages",
+                        "pc_requirements",
                     ):
-                        loc_d = loc_payload["data"]
-                        for field_k in (
-                            "short_description",
-                            "genres",
-                            "categories",
-                            "price_overview",
-                            "supported_languages",
-                            "pc_requirements",
-                        ):
-                            if loc_d.get(field_k):
-                                data[field_k] = loc_d[field_k]
+                        if loc_data.get(field_k):
+                            data[field_k] = loc_data[field_k]
 
                 if isinstance(wd_info, Exception):
                     wd_info = {
@@ -2495,13 +2516,32 @@ async def preview_media(
                     for fmt in ("%b %d, %Y", "%d %b, %Y", "%B %d, %Y"):
                         try:
                             parsed_dt = datetime.strptime(raw_date, fmt).date()
-                            media.release_date = parsed_dt.isoformat()
+                            media = replace(media, release_date=parsed_dt.isoformat())
                             break
                         except ValueError:
                             continue
                 if not is_released(media.release_date):
                     raise SteamError(f"Steam oyunu henüz yayınlanmadı: {app_id}")
-                facts = await steam.facts(app_id)
+                hltb_task = (
+                    asyncio.create_task(
+                        lookup_hltb(
+                            media.title, settings.hltb_timeout_seconds
+                        )
+                    )
+                    if settings.hltb_enabled
+                    else None
+                )
+                youtube_task = asyncio.create_task(
+                    youtube.search_trailer(
+                        media.title,
+                        release_year(media.release_date),
+                        "game",
+                    )
+                )
+                facts = await steam.facts(
+                    app_id, language=steam_lang, country=reg
+                )
+                youtube_trailer = await youtube_task
                 loc_genres = [
                     str(g.get("description"))
                     for g in (data.get("genres") or [])
@@ -2509,15 +2549,15 @@ async def preview_media(
                 ]
                 if loc_genres:
                     facts.genres = loc_genres
-                if settings.hltb_enabled:
+                if hltb_task is not None:
                     try:
-                        hltb = await lookup_hltb(
-                            media.title, settings.hltb_timeout_seconds
-                        )
+                        hltb = await hltb_task
                         if hltb is not None:
-                            facts.hltb_main_hours = hltb.main_hours
-                            facts.hltb_extra_hours = hltb.extra_hours
-                            facts.hltb_completionist_hours = hltb.completionist_hours
+                            facts.hltb_main_hours = hltb.get("main") or None
+                            facts.hltb_extra_hours = hltb.get("extra") or None
+                            facts.hltb_completionist_hours = (
+                                hltb.get("completionist") or None
+                            )
                     except Exception:  # noqa: BLE001
                         pass
 
@@ -2652,7 +2692,7 @@ async def preview_media(
                     "keywords": steam_cats,
                     "backdrop_url": backdrop_url,
                     "logo_url": logo_url,
-                    "trailer_youtube_key": "",
+                    "trailer_youtube_key": youtube_trailer,
                     "trailer_mp4_url": trailer_mp4,
                     "overview": overview,
                     "score": score,

@@ -308,3 +308,32 @@ test("game category switch, theme toggle, and searchable country selector in scr
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(page.getByText("Açık Mod")).toBeVisible();
 });
+
+test("transient 503 is retried automatically before showing an error", async ({
+  page,
+}) => {
+  await mockApi(page);
+  let shelfCalls = 0;
+  await page.route("**/api/shelves**", async (route) => {
+    shelfCalls += 1;
+    if (shelfCalls === 1) {
+      await route.fulfill({
+        status: 503,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ detail: "temporary" }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify(shelvesPayload("movie")),
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByText("Haftanın Gündemi")).toBeVisible({
+    timeout: 10000,
+  });
+  expect(shelfCalls).toBeGreaterThanOrEqual(2);
+});

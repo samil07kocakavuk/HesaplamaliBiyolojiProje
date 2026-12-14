@@ -3,9 +3,9 @@
 ## Test Stratejisi
 
 - **Birim testleri:** Metin temizleme, yorum dedupe, Pydantic analiz şeması, kategoriye duyarlı karar gerekçesi, Steam platform doğrulaması, cache anahtarı/TTL.
-- **Adapter testleri:** TMDB film ve dizi arama/review/popular; Trakt film ve show yorumları; kategoriye duyarlı YouTube sorgusu; Steam arama, featured katalog, detay ve `GetAppReviews` yorumları; Gemini grounded web araştırması. Tümü `httpx.MockTransport` ile taklit edildi; testlerde gerçek ağ çağrısı yapılmaz.
+- **Adapter testleri:** TMDB film ve dizi arama/review/popular; Trakt film ve show yorumları; kategoriye duyarlı YouTube sorgusu; SteamSpy başlık + geliştirici/yayıncı araması, resmi StoreBrowse detay/fragman, featured katalog ve `GetAppReviews` yorumları; Gemini grounded web araştırması. Tümü `httpx.MockTransport` ile taklit edildi; testlerde gerçek ağ çağrısı yapılmaz.
 - **Veritabanı testleri:** SQLite in-memory üzerinde film/dizi/oyun kimliklerinin ayrışması, cache round-trip ve TTL. Ayrıca eski PostgreSQL şemasından yeni şemaya idempotent migration ayrı bir veritabanında çalıştırıldı.
-- **API entegrasyon testleri:** FastAPI uygulaması SQLite ve mock’lu dış API’lerle çalıştırıldı. Film akışı; ayrıca katalog, dizi + oyun arama, analiz, oyun kaynakları ve cache hit doğrulandı.
+- **API entegrasyon testleri:** FastAPI uygulaması SQLite ve mock’lu dış API’lerle çalıştırıldı. Film akışı; ayrıca katalog, dizi + oyun arama, oyun önizlemesi (fragman, PEGI, geliştirici/yayıncı, HLTB), analiz, oyun kaynakları ve cache hit doğrulandı.
 - **Lint/typecheck:** Ruff (`E`, `F`, `I`); frontend `tsc --noEmit`.
 - **Frontend E2E:** Playwright/Chromium; sayfalı katalog, kategori switch, tek analiz oyu ve kaynak gizleme akışı mock API ile doğrulanır.
 - **Gerçek API smoke:** TMDB TV, Trakt show, Steam Store/Web API, YouTube ve Gemini gerçek anahtarlarla çalıştırıldı. CI’da ücretli dış API çağrısı yapılmaz.
@@ -27,23 +27,27 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 ## Test Sonuçları
 
-Son çalıştırma (2026-12-12):
+Son çalıştırma (2026-12-14):
 
-- `pytest tests/backend -q` → **43 passed**, 1 Starlette deprecation warning
+- `pytest tests/backend -q` → **49 passed**, 1 Starlette deprecation warning
 - `ruff check src/backend tests scripts` → **All checks passed**
 - `npx tsc --noEmit` → **başarılı**
 - `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
-- `npm run test:e2e` → **2 passed** (Playwright/Chromium; yeni sidebar/raflar, önizleme, tema ve ülke seçici)
+- `npm run test:e2e` → **3 passed** (Playwright/Chromium; yeni sidebar/raflar, önizleme, tema ve ülke seçici)
 - SonarCloud Quality Gate → **OK**; reliability/security/maintainability **1**, duplication **%0.6**, yeni bug/vulnerability **0**
 - PostgreSQL migration testi → eski `media_items` şemasındaki film kaydı korundu; `source`, `external_id`, nullable `tmdb_id` ve `(category, source, external_id)` unique index oluştu; aynı sayısal ID ile dizi kaydı eklendi
 - Gerçek kaynak smoke → TMDB TV “Breaking Bad” 8 review, Trakt show 30 yorum, Steam “ELDEN RING” 30 yorum; Steam detay yılı 2022
 - Gemini Google Search grounding → mevcut API anahtarında **429 kota**; özellik varsayılan kapalı ve analiz akışını bloklamıyor
 - Gerçek Gemini taste/detail smoke (Dune: Part Two) → 4 zevk eşleşmesi, yorum kaynaklı + genel bilgi detayları; **21.4 sn**, 17.131 token; kaynak uydurma elendi
-- Benzer medya resolver → film önerileri TMDB araması + recommendations ile, oyun önerileri Steam araması + AppDetails ile gerçek `external_id`/poster kayıtlarına çözüldü; 5 film ve 3 oyun testi geçti
+- Benzer medya resolver → film önerileri TMDB araması + recommendations ile, oyun önerileri SteamSpy araması + StoreBrowse batch ile gerçek `external_id`/poster kayıtlarına çözüldü; 5 film ve 3 oyun testi geçti
 - TMDB künye testi → tür, yaş 13+, içerik nedenleri, 167 dk süre ve TR platformları
 - Steam künye testi → tür, PEGI 16, içerik nedenleri ve Steam platformu
 - Gerçek Dune künyesi → 13+, Violence/Threat/Stressful Scenes/Fear, 167 dk, TV+/HBO Max; 18.7 sn
 - Gerçek RDR2 künyesi → Action/Adventure, PEGI 18, Strong Language/Violence/Gambling, Steam; HLTB ana 50s 45dk, yan 84s 36dk, %100 196s 18dk
+- Oyun önizleme regresyonu → Steam fragman URL'si, PEGI 16, FromSoftware geliştirici/yayıncı ve HLTB 60.1/101.4/136.3 saatleri tek yanıtta döndü
+- Steam geliştirici araması → `FromSoftware` için yalnızca doğrulanmış FromSoftware oyunları döndü; `Unrelated Studio` elendi
+- Dizi kişi filtresi → oyuncu/yaratıcı seçiminde tür, yıl, puan ve sıralama filtreleri uygulandı; `66633` için eski/yeni drama ayrımı doğrulandı
+- Otomatik retry → ilk yanıt 503 olduğunda rafların ikinci denemede yüklendiği Playwright ile doğrulandı; Steam StoreBrowse 503 retry testi de geçti
 - Yayın filtresi → TMDB 2999 tarihli film ve Steam `coming_soon` oyunu katalog/arama sonucundan çıkarıldı
 - Gerçek dizi analizi (Breaking Bad) → **58/58 yorum etiketlendi**, 9 kaynak (3 TMDB + 3 Trakt + 3 YouTube), **11.8 sn**, olumlu karar
 - Gerçek oyun analizi (ELDEN RING) → **50/50 yorum etiketlendi**, 7 kaynak (4 Steam + 3 YouTube), **14.4 sn**, “Oyna” kararı; Steam + YouTube kaynakları UI’da görüldü
@@ -69,7 +73,7 @@ Kapsanan davranışlar:
 3. TMDB dizi arama + TV review.
 4. Trakt film eşleşmesi + yorum alanları.
 5. Trakt show eşleşmesi + show yorumları.
-6. Steam arama, detay ve `GetAppReviews` yorumları.
+6. SteamSpy arama, StoreBrowse detay/fragman ve `GetAppReviews` yorumları.
 7. Steam 429’unun kaynak hatası olarak raporlanması.
 8. YouTube video arama + yorum alanları.
 9. YouTube sorgusunun kategori etiketi içermesi.
@@ -100,7 +104,7 @@ Kapsanan davranışlar:
 34. Web araştırması 429 kotasında `WebResearchError` ve analiz devamlılığı.
 35. Web kaynak platformunun Pydantic analiz şemasında kabul edilmesi.
 36. Taste guidance ve rewatch detail şeması; kaynağı olmayan “comments” detayının elenmesi.
-37. Benzer medya çözümleme: film/dizi TMDB araması + recommendations, oyun Steam araması + AppDetails; poster ve external_id.
+37. Benzer medya çözümleme: film/dizi TMDB araması + recommendations, oyun SteamSpy araması + StoreBrowse; poster ve external_id.
 38. Benzer medya kartlarının tıklanabilir analiz akışına bağlanması (UI smoke).
 39. Gelecek tarihli TMDB ve `coming_soon` Steam içeriklerinin filtrelenmesi.
 40. Sayfalı katalog: offset/limit, next_offset ve has_more davranışı.
@@ -112,7 +116,7 @@ Kapsanan davranışlar:
 ## Bilinen Kısıtlar
 
 - Steam anonim review endpoint’i anahtarsız daha düşük rate limit uygular; 429 durumunda analiz kaynak hatası gösterir.
-- Steam arama sonuçları AppDetails ile doğrulanır. Oyun kataloğunun ilk 6 sayfası SteamSpy popüler listelerinden, sonrası CheapShark Steam fırsatlarından gelir. Başlık filtresi, Steam AppID ve çıkış tarihi kullanılır. Popüler listelerde yıl boş kalabilir; CheapShark resmi Steam API’si değildir ve yalnızca indirimdeki oyunları kapsar.
+- Steam arama sonuçları SteamSpy indeksi + StoreBrowse batch ile doğrulanır. Oyun kataloğunun ilk 6 sayfası SteamSpy popüler listelerinden, sonrası CheapShark Steam fırsatlarından gelir. Başlık filtresi, Steam AppID ve çıkış tarihi kullanılır. Popüler listelerde yıl boş kalabilir; CheapShark resmi Steam API’si değildir ve yalnızca indirimdeki oyunları kapsar.
 - Oyun analizi Steam + YouTube ile sınırlıdır; konsol mağazaları (PlayStation/Xbox/Nintendo) ve Epic Store kapsam dışıdır.
 - Dizi analizi TMDB TV + Trakt show + YouTube ile sınırlıdır; sezon bölümü bazlı ayrım yapılmaz.
 - Eski yerel SQLite dosyası yeni şemaya otomatik taşınmaz; dosyanın silinip `scripts/init_db.py` ile yeniden oluşturulması gerekir. Üretim PostgreSQL migration’ı otomatiktir.

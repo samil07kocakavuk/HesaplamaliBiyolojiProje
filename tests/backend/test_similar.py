@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -97,41 +99,66 @@ async def test_similar_media_resolves_movie_titles_and_recommendations() -> None
 @pytest.mark.asyncio
 async def test_similar_media_resolves_game_titles() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/storesearch/"):
-            term = request.url.params["term"]
-            app_id = {
-                "Dark Souls III": 374320,
-                "The Witcher 3": 292030,
-                "Cyberpunk 2077": 1091500,
-            }[term]
+        if request.url.path.endswith("/api.php"):
             return httpx.Response(
                 200,
                 json={
-                    "items": [
-                        {
-                            "type": "app",
-                            "id": app_id,
-                            "name": term,
-                            "tiny_image": "https://cdn.example/tiny.jpg",
-                        }
-                    ]
+                    "374320": {
+                        "appid": 374320,
+                        "name": "Dark Souls III",
+                        "developer": "FromSoftware, Inc.",
+                        "publisher": "Bandai Namco",
+                        "positive": 1000,
+                        "ccu": 100,
+                    },
+                    "292030": {
+                        "appid": 292030,
+                        "name": "The Witcher 3",
+                        "developer": "CD PROJEKT RED",
+                        "publisher": "CD PROJEKT RED",
+                        "positive": 900,
+                        "ccu": 90,
+                    },
+                    "1091500": {
+                        "appid": 1091500,
+                        "name": "Cyberpunk 2077",
+                        "developer": "CD PROJEKT RED",
+                        "publisher": "CD PROJEKT RED",
+                        "positive": 800,
+                        "ccu": 80,
+                    },
                 },
             )
-        if request.url.path.endswith("/appdetails"):
-            app_id = request.url.params["appids"]
-            return httpx.Response(
-                200,
-                json={
-                    app_id: {
-                        "success": True,
-                        "data": {
-                            "type": "game",
-                            "name": f"Game {app_id}",
-                            "release_date": {"date": "2015"},
-                            "header_image": f"https://cdn.example/{app_id}.jpg",
+        if request.url.path.endswith("/GetItems/v1/"):
+            payload = json.loads(request.url.params["input_json"])
+            items = []
+            for row in payload["ids"]:
+                app_id = row["appid"]
+                names = {
+                    374320: "Dark Souls III",
+                    292030: "The Witcher 3",
+                    1091500: "Cyberpunk 2077",
+                }
+                items.append(
+                    {
+                        "appid": app_id,
+                        "item_type": 0,
+                        "name": names[app_id],
+                        "assets": {
+                            "asset_url_format": (
+                                f"steam/apps/{app_id}/${{FILENAME}}?t=1"
+                            ),
+                            "header": f"{app_id}.jpg",
+                        },
+                        "release": {"steam_release_date": 1645747200},
+                        "basic_info": {
+                            "developers": [{"name": "Studio"}],
+                            "publishers": [{"name": "Publisher"}],
                         },
                     }
-                },
+                )
+            return httpx.Response(
+                200, json={"response": {"store_items": items}}
             )
         return httpx.Response(404)
 
@@ -157,4 +184,4 @@ async def test_similar_media_resolves_game_titles() -> None:
     assert len(similar) == 3
     assert [item.external_id for item in similar] == ["374320", "292030", "1091500"]
     assert all(item.category == "game" for item in similar)
-    assert similar[0].image_url.endswith("/374320.jpg")
+    assert "374320.jpg" in similar[0].image_url

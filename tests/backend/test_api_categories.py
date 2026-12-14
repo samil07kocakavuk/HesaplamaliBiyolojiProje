@@ -144,8 +144,18 @@ GEMINI_ANALYSIS = {
 
 
 @pytest.mark.asyncio
-async def test_series_and_game_search_and_analysis() -> None:
+async def test_series_and_game_search_and_analysis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     calls: list[str] = []
+
+    async def fake_lookup_hltb(title: str, timeout: float = 12) -> dict[str, float]:
+        return {"main": 60.1, "extra": 101.4, "completionist": 136.3}
+
+    monkeypatch.setattr(
+        "src.backend.app.discovery.lookup_hltb",
+        fake_lookup_hltb,
+    )
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -248,32 +258,65 @@ async def test_series_and_game_search_and_analysis() -> None:
             return httpx.Response(200, json=[{"show": {"ids": {"trakt": 1388}}}])
         if path == "/shows/1388/comments":
             return httpx.Response(200, json=SHOW_COMMENTS)
-        if path == "/api/storesearch/":
+        if path == "/IStoreBrowseService/GetItems/v1/":
             return httpx.Response(
                 200,
                 json={
-                    "items": [
-                        {
-                            "type": "app",
-                            "id": 1245620,
-                            "name": "ELDEN RING",
-                            "tiny_image": "https://cdn.example/elden.jpg",
-                        }
-                    ]
-                },
-            )
-        if path == "/api/appdetails":
-            return httpx.Response(
-                200,
-                json={
-                    "1245620": {
-                        "success": True,
-                        "data": {
-                            "type": "game",
-                            "name": "ELDEN RING",
-                            "release_date": {"date": "Feb 25, 2022"},
-                            "header_image": "https://cdn.example/header.jpg",
-                        },
+                    "response": {
+                        "store_items": [
+                            {
+                                "appid": 1245620,
+                                "item_type": 0,
+                                "name": "ELDEN RING",
+                                "assets": {
+                                    "asset_url_format": (
+                                        "steam/apps/1245620/${FILENAME}?t=1"
+                                    ),
+                                    "header": "header.jpg",
+                                    "raw_page_background": "page_bg_raw.jpg",
+                                },
+                                "release": {"steam_release_date": 1645747200},
+                                "basic_info": {
+                                    "short_description": "A vast action RPG.",
+                                    "developers": [{"name": "FromSoftware, Inc."}],
+                                    "publishers": [
+                                        {"name": "Bandai Namco Entertainment"}
+                                    ],
+                                },
+                                "platforms": {"windows": True},
+                                "trailers": {
+                                    "highlights": [
+                                        {
+                                            "trailer_name": "Launch Trailer",
+                                            "adaptive_trailers": [
+                                                {
+                                                    "cdn_path": "trailer.m3u8",
+                                                    "encoding": "hls_h264",
+                                                }
+                                            ],
+                                        }
+                                    ]
+                                },
+                                "screenshots": {
+                                    "all_ages_screenshots": [
+                                        {
+                                            "filename": (
+                                                "steam/apps/1245620/screen.jpg"
+                                            )
+                                        }
+                                    ]
+                                },
+                                "game_rating": {
+                                    "agency": 2,
+                                    "rating": "16",
+                                    "descriptors": [
+                                        "Violence",
+                                        "In-Game Purchases",
+                                    ],
+                                    "required_age": 0,
+                                },
+                            }
+                        ]
                     }
                 },
             )
@@ -326,7 +369,7 @@ async def test_series_and_game_search_and_analysis() -> None:
         youtube_api_key="test",
         gemini_api_key="test",
         gemini_model="gemini-test",
-        hltb_enabled=False,
+        hltb_enabled=True,
     )
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_http_client] = override_http
@@ -355,6 +398,10 @@ async def test_series_and_game_search_and_analysis() -> None:
             )
             game_search = await client.get(
                 "/api/search", params={"category": "game", "q": "Elden Ring"}
+            )
+            game_preview = await client.get(
+                "/api/preview/game/1245620",
+                params={"language": "tr", "region": "TR"},
             )
             series_analysis = await client.post(
                 "/api/analyses",
@@ -390,6 +437,15 @@ async def test_series_and_game_search_and_analysis() -> None:
     assert game_search.status_code == 200, game_search.text
     assert game_search.json()[0]["category"] == "game"
     assert game_search.json()[0]["external_id"] == "1245620"
+
+    assert game_preview.status_code == 200, game_preview.text
+    preview_body = game_preview.json()
+    assert preview_body["trailer_mp4_url"].endswith("trailer.m3u8")
+    assert preview_body["developers"] == ["FromSoftware, Inc."]
+    assert preview_body["facts"]["age_rating"] == "16+"
+    assert preview_body["facts"]["hltb_main_hours"] == 60.1
+    assert preview_body["facts"]["hltb_extra_hours"] == 101.4
+    assert preview_body["facts"]["hltb_completionist_hours"] == 136.3
 
     assert series_analysis.status_code == 200, series_analysis.text
     series_body = series_analysis.json()

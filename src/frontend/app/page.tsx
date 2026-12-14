@@ -13,6 +13,7 @@ import { SiteFooter } from "@/components/mediapulse/site-footer";
 import { TopBar } from "@/components/mediapulse/top-bar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { fetchWithRetry } from "@/lib/api";
 import { COUNTRY_CATALOG, UI_TEXT, awardFullLabel, genreLabel } from "@/lib/i18n";
 import {
   DEFAULT_FILTERS,
@@ -339,7 +340,7 @@ export default function HomePage() {
           language,
           region,
         });
-        const res = await fetch(`${API_URL}/api/shelves?${params}`);
+        const res = await fetchWithRetry(`${API_URL}/api/shelves?${params}`);
         const data = (await res.json()) as ShelvesResponse & { detail?: string };
         if (!res.ok) {
           throw new Error(data.detail ?? "Raflar yüklenemedi.");
@@ -388,7 +389,7 @@ export default function HomePage() {
       }
       if (filters.minRating) params.set("min_rating", filters.minRating);
 
-      const res = await fetch(`${API_URL}/api/discover?${params}`);
+      const res = await fetchWithRetry(`${API_URL}/api/discover?${params}`);
       const data = (await res.json()) as CatalogPage & { detail?: string };
       if (!res.ok) {
         throw new Error(data.detail ?? "Sonuçlar yüklenemedi.");
@@ -447,7 +448,7 @@ export default function HomePage() {
     void (async () => {
       try {
         const params = new URLSearchParams({ language, region });
-        const res = await fetch(
+        const res = await fetchWithRetry(
           `${API_URL}/api/preview/${selected.category}/${selected.external_id}?${params}`,
         );
         if (!res.ok) return;
@@ -498,16 +499,20 @@ export default function HomePage() {
     setAnalysisVote(null);
 
     try {
-      const response = await fetch(`${API_URL}/api/analyses`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          category: target.category,
-          external_id: target.external_id,
-          language,
-        }),
-      });
+      const response = await fetchWithRetry(
+        `${API_URL}/api/analyses`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            category: target.category,
+            external_id: target.external_id,
+            language,
+          }),
+        },
+        { attempts: 2, baseDelayMs: 700 },
+      );
       const data = await response.json();
       if (reqId !== analysisReqId.current) return;
       if (!response.ok) {
@@ -722,8 +727,10 @@ export default function HomePage() {
 
   async function loadAnalysisFeedback(analysisId: string) {
     try {
-      const response = await fetch(
+      const response = await fetchWithRetry(
         `${API_URL}/api/analysis-feedback/${analysisId}`,
+        {},
+        { attempts: 2 },
       );
       if (!response.ok) return;
       const data: { up: number; down: number } = await response.json();

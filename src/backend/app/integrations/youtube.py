@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import httpx
 
 from ..config import Settings
@@ -9,6 +11,9 @@ from ..text import clean_text
 
 class YouTubeError(RuntimeError):
     pass
+
+
+_TRAILER_CACHE: dict[tuple[str, int | None, str], tuple[float, str]] = {}
 
 
 class YouTubeClient:
@@ -22,6 +27,42 @@ class YouTubeClient:
         if not self.settings.youtube_api_key:
             raise YouTubeError("YOUTUBE_API_KEY doldurulmalı.")
         return self.settings.youtube_api_key
+
+    async def search_trailer(
+        self,
+        title: str,
+        year: int | None = None,
+        category: Category = "game",
+    ) -> str:
+        """Return a YouTube trailer key from the official Data API, or empty."""
+        cache_key = (title.casefold(), year, category)
+        cached = _TRAILER_CACHE.get(cache_key)
+        if cached is not None and time.monotonic() - cached[0] < 86400:
+            return cached[1]
+        label = {"movie": "movie", "series": "series", "game": "game"}[category]
+        try:
+            response = await self.http.get(
+                f"{self.BASE_URL}/search",
+                params={
+                    "part": "snippet",
+                    "q": f"{title} {year or ''} official {label} trailer".strip(),
+                    "type": "video",
+                    "videoEmbeddable": "true",
+                    "maxResults": 5,
+                    "key": self._key(),
+                },
+                timeout=12.0,
+            )
+            response.raise_for_status()
+            for item in response.json().get("items", []):
+                video_id = (item.get("id") or {}).get("videoId")
+                if video_id:
+                    _TRAILER_CACHE[cache_key] = (time.monotonic(), str(video_id))
+                    return str(video_id)
+        except (YouTubeError, httpx.HTTPError):
+            pass
+        _TRAILER_CACHE[cache_key] = (time.monotonic(), "")
+        return ""
 
     async def comments_for_title(
         self,
