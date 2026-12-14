@@ -577,3 +577,126 @@ export const RATING_OPTIONS: { value: string; label: string }[] = [
   { value: "8", label: "8.0+" },
   { value: "8.5", label: "8.5+" },
 ];
+
+export type AvatarColor =
+  | "indigo"
+  | "emerald"
+  | "amber"
+  | "rose"
+  | "cyan"
+  | "violet";
+
+export type ListStatus = "none" | "watchlist" | "completed";
+export type HistoryEventType = "search" | "analyze";
+
+export type UserProfile = {
+  id: string;
+  email: string;
+  display_name: string;
+  avatar_url: string;
+  avatar_color: AvatarColor;
+  preferred_language: SupportedLanguage;
+  history_enabled: boolean;
+  has_password: boolean;
+  has_google: boolean;
+  created_at: string;
+};
+
+export type AuthResponse = {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: UserProfile;
+};
+
+export type AuthConfigResponse = {
+  google_enabled: boolean;
+  google_client_id: string;
+};
+
+export type LibraryEntry = {
+  id: string;
+  category: Category;
+  source: "tmdb" | "steam";
+  external_id: string;
+  title: string;
+  release_date: string;
+  image_url: string;
+  is_favorite: boolean;
+  list_status: ListStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LibraryUpsertResponse = {
+  removed: boolean;
+  item: LibraryEntry | null;
+};
+
+export type HistoryEntry = {
+  id: string;
+  event_type: HistoryEventType;
+  category: Category;
+  query_text: string;
+  source: string;
+  external_id: string;
+  title: string;
+  release_date: string;
+  image_url: string;
+  created_at: string;
+};
+
+export type EpisodeInfo = {
+  season_number: number;
+  episode_number: number;
+  name: string;
+  air_date: string;
+  overview: string;
+  still_url: string;
+};
+
+export type SeriesEpisodeAlert = {
+  external_id: string;
+  series_title: string;
+  poster_url: string;
+  is_favorite: boolean;
+  list_status: ListStatus;
+  alert_kind: "recent" | "upcoming";
+  days_delta: number;
+  is_badge_worthy: boolean;
+  episode: EpisodeInfo;
+};
+
+export type TrackedSeriesStatus = {
+  external_id: string;
+  series_title: string;
+  poster_url: string;
+  status: string;
+  in_production: boolean;
+  number_of_seasons: number | null;
+  is_favorite: boolean;
+  list_status: ListStatus;
+  has_new_alert: boolean;
+  last_episode: EpisodeInfo | null;
+  next_episode: EpisodeInfo | null;
+};
+
+export type EpisodesTrackerResponse = {
+  badge_count: number;
+  recent_episodes: SeriesEpisodeAlert[];
+  upcoming_episodes: SeriesEpisodeAlert[];
+  tracked_series: TrackedSeriesStatus[];
+};
+
+export type ProfileRecommendationsResponse = {
+  has_signals: boolean;
+  seed_count: number;
+  shelves: Shelf[];
+};
+
+export type PendingMediaAction = {
+  media: Media;
+  is_favorite?: boolean;
+  list_status?: ListStatus;
+  return_to?: string;
+};
