@@ -700,3 +700,9 @@ export type PendingMediaAction = {
   list_status?: ListStatus;
   return_to?: string;
 };
+
+export const PROFILE_HANDOFF_KEY = "mediapulse_profile_handoff";
+
+export type ProfileHandoffPayload =
+  | { kind: "media"; media: Media }
+  | { kind: "search"; category: Category; query: string };

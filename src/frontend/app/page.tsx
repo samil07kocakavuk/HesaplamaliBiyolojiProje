@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
-import { ArrowLeft, ChevronDown, Loader2, X } from "lucide-react";
+import { ArrowLeft, Bell, Calendar, ChevronDown, Loader2, Sparkles, X } from "lucide-react";
 
+import { useAuth } from "@/components/mediapulse/auth-provider";
 import { ErrorStateCard } from "@/components/mediapulse/error-state";
 import { FilterSidebar } from "@/components/mediapulse/filter-sidebar";
 import { MediaCard } from "@/components/mediapulse/media-card";
@@ -14,19 +16,25 @@ import { TopBar } from "@/components/mediapulse/top-bar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchWithRetry } from "@/lib/api";
+import { AUTH_I18N } from "@/lib/auth-i18n";
 import { COUNTRY_CATALOG, UI_TEXT, awardFullLabel, genreLabel } from "@/lib/i18n";
 import {
   DEFAULT_FILTERS,
+  PROFILE_HANDOFF_KEY,
   PROVIDER_FILTER_ITEMS,
   getProvidersForRegion,
   type AnalysisResponse,
   type CatalogPage,
   type Category,
+  type EpisodesTrackerResponse,
   type FilterState,
   type Media,
   type PersonCredit,
   type PreviewResponse,
+  type ProfileHandoffPayload,
+  type ProfileRecommendationsResponse,
   type RegionCode,
+  type SeriesEpisodeAlert,
   type Shelf,
   type ShelvesResponse,
   type SuggestPerson,
@@ -37,10 +45,17 @@ import { cn } from "@/lib/utils";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export default function HomePage() {
+  const router = useRouter();
+  const { user, libraryVersion } = useAuth();
   const [category, setCategory] = useState<Category>("movie");
   const [language, setLanguage] = useState<SupportedLanguage>("tr");
   const [region, setRegion] = useState<RegionCode>("TR");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  const [personalShelves, setPersonalShelves] = useState<Shelf[]>([]);
+  const [seriesEpisodeAlerts, setSeriesEpisodeAlerts] = useState<
+    SeriesEpisodeAlert[]
+  >([]);
 
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
@@ -98,13 +113,26 @@ export default function HomePage() {
   const stageTimerRef = useRef<number | null>(null);
 
   const t = UI_TEXT[language];
+  const authCopy = AUTH_I18N[language];
 
-  // Sync theme class on <html> & persisted region
+  function handleLanguageChange(next: SupportedLanguage) {
+    setLanguage(next);
+    localStorage.setItem("mediapulse_lang", next);
+  }
+
+  // Sync theme class on <html>, persisted language/region & profile handoff
   useEffect(() => {
     const saved = localStorage.getItem("mediapulse_theme");
     if (saved === "light" || saved === "dark") {
       setTheme(saved);
       document.documentElement.classList.toggle("dark", saved === "dark");
+    }
+    const savedLang = localStorage.getItem("mediapulse_lang");
+    if (
+      savedLang &&
+      ["tr", "en", "zh", "hi", "es", "ar"].includes(savedLang)
+    ) {
+      setLanguage(savedLang as SupportedLanguage);
     }
     const savedRegion = localStorage.getItem("mediapulse_region");
     if (
@@ -112,6 +140,24 @@ export default function HomePage() {
       COUNTRY_CATALOG.some((item) => item.code === savedRegion)
     ) {
       setRegion(savedRegion as RegionCode);
+    }
+
+    try {
+      const rawHandoff = sessionStorage.getItem(PROFILE_HANDOFF_KEY);
+      if (rawHandoff) {
+        sessionStorage.removeItem(PROFILE_HANDOFF_KEY);
+        const handoff = JSON.parse(rawHandoff) as ProfileHandoffPayload;
+        if (handoff.kind === "media" && handoff.media) {
+          setCategory(handoff.media.category);
+          setSelected(handoff.media);
+        } else if (handoff.kind === "search" && handoff.query) {
+          setCategory(handoff.category);
+          setQuery(handoff.query);
+          setSubmittedQuery(handoff.query);
+        }
+      }
+    } catch {
+      // Ignore invalid handoff state
     }
   }, []);
 
@@ -360,6 +406,62 @@ export default function HomePage() {
       }
     })();
   }, [category, language, region, isGridMode, shelvesReloadTick]);
+
+  // Load Personalized "For You" Shelves & Series Episode Alerts when logged in
+  useEffect(() => {
+    if (!user || isGridMode) {
+      setPersonalShelves([]);
+      setSeriesEpisodeAlerts([]);
+      return;
+    }
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const params = new URLSearchParams({
+          category,
+          language,
+          limit_per_shelf: "12",
+        });
+        const res = await fetchWithRetry(
+          `${API_URL}/api/profile/recommendations?${params}`,
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as ProfileRecommendationsResponse;
+        if (!cancelled) {
+          setPersonalShelves(data.shelves ?? []);
+        }
+      } catch {
+        if (!cancelled) setPersonalShelves([]);
+      }
+    })();
+
+    if (category === "series") {
+      void (async () => {
+        try {
+          const res = await fetchWithRetry(
+            `${API_URL}/api/profile/episodes?language=${language}`,
+          );
+          if (!res.ok || cancelled) return;
+          const data = (await res.json()) as EpisodesTrackerResponse;
+          if (!cancelled) {
+            setSeriesEpisodeAlerts([
+              ...(data.recent_episodes ?? []),
+              ...(data.upcoming_episodes ?? []),
+            ]);
+          }
+        } catch {
+          if (!cancelled) setSeriesEpisodeAlerts([]);
+        }
+      })();
+    } else {
+      setSeriesEpisodeAlerts([]);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [category, isGridMode, language, libraryVersion, user]);
 
   async function fetchDiscoverPage(offset: number, append: boolean) {
     const reqId = ++discoverReqId.current;
@@ -883,7 +985,7 @@ export default function HomePage() {
         onSelectSuggestedMedia={(item) => selectMediaItem(item)}
         onSelectSuggestedPerson={handleSelectPerson}
         onSelectSuggestedStudio={handleSelectStudio}
-        onLanguageChange={setLanguage}
+        onLanguageChange={handleLanguageChange}
         onToggleTheme={toggleTheme}
         onResetAll={resetAll}
       />
@@ -1313,6 +1415,127 @@ export default function HomePage() {
                           className="catalog-error"
                         />
                       )}
+
+                      {!shelvesLoading &&
+                        category === "series" &&
+                        seriesEpisodeAlerts.length > 0 && (
+                          <section
+                            data-testid="home-series-episode-alerts"
+                            className="rounded-2xl border border-border bg-card/85 p-4 space-y-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Bell className="size-4 text-rose-500" />
+                                <h2 className="font-display text-sm font-semibold text-foreground sm:text-base">
+                                  {authCopy.tabEpisodes}
+                                </h2>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  router.push("/profile?tab=episodes")
+                                }
+                                className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                              >
+                                {t.showAll} →
+                              </button>
+                            </div>
+                            <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+                              {seriesEpisodeAlerts.slice(0, 6).map((alert) => (
+                                <button
+                                  key={`${alert.alert_kind}:${alert.external_id}:${alert.episode.season_number}:${alert.episode.episode_number}`}
+                                  type="button"
+                                  onClick={() =>
+                                    selectMediaItem({
+                                      category: "series",
+                                      source: "tmdb",
+                                      external_id: alert.external_id,
+                                      title: alert.series_title,
+                                      release_date: alert.episode.air_date,
+                                      image_url: alert.poster_url,
+                                    })
+                                  }
+                                  className="flex min-w-[235px] max-w-[270px] shrink-0 items-center gap-3 rounded-xl border border-border bg-background p-2.5 text-left transition-colors hover:border-foreground/35 cursor-pointer"
+                                >
+                                  {alert.poster_url ? (
+                                    <img
+                                      src={alert.poster_url}
+                                      alt=""
+                                      className="h-14 w-10 shrink-0 rounded border border-border object-cover"
+                                    />
+                                  ) : null}
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-500">
+                                      <Calendar className="size-2.5" />
+                                      {alert.alert_kind === "recent"
+                                        ? alert.days_delta === 0
+                                          ? authCopy.airedToday
+                                          : authCopy.airedDaysAgo(
+                                              Math.abs(alert.days_delta),
+                                            )
+                                        : authCopy.airsInDays(alert.days_delta)}
+                                    </span>
+                                    <p className="truncate text-xs font-semibold text-foreground">
+                                      {alert.series_title}
+                                    </p>
+                                    <p className="truncate font-mono text-[10px] text-muted-foreground">
+                                      S
+                                      {String(
+                                        alert.episode.season_number,
+                                      ).padStart(2, "0")}
+                                      E
+                                      {String(
+                                        alert.episode.episode_number,
+                                      ).padStart(2, "0")}{" "}
+                                      {alert.episode.name
+                                        ? `· ${alert.episode.name}`
+                                        : ""}
+                                    </p>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </section>
+                        )}
+
+                      {!shelvesLoading &&
+                        personalShelves.length > 0 && (
+                          <div
+                            data-testid="home-personal-shelves"
+                            className="space-y-7 rounded-2xl border border-primary/20 bg-card/45 p-4 sm:p-5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+                                <Sparkles className="size-3 text-primary" />
+                                {authCopy.personalSectionTitle}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => router.push("/profile")}
+                                className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                              >
+                                {authCopy.myProfile} →
+                              </button>
+                            </div>
+                            {personalShelves.map((shelf) => (
+                              <MediaShelf
+                                key={shelf.id}
+                                shelf={shelf}
+                                language={language}
+                                selected={selected}
+                                disabled={false}
+                                onSelectMedia={(item, sh) =>
+                                  selectMediaItem(item, {
+                                    id: sh.id,
+                                    title: sh.title,
+                                    items: sh.items,
+                                  })
+                                }
+                                onShowAll={() => router.push("/profile")}
+                              />
+                            ))}
+                          </div>
+                        )}
 
                       {!shelvesLoading &&
                         shelves.map((shelf) => (
