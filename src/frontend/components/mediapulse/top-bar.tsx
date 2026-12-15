@@ -256,7 +256,7 @@ export function TopBar({
                 aria-hidden="true"
               />
             )}
-            {query || hasActiveQuery ? (
+            {(query || hasActiveQuery) && (
               <button
                 type="button"
                 onClick={() => {
@@ -268,31 +268,8 @@ export function TopBar({
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>
-            ) : (
-              <kbd
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 hidden rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block"
-              >
-                /
-              </kbd>
             )}
           </div>
-
-          <Button
-            type="submit"
-            size="sm"
-            disabled={loading !== null || !query.trim()}
-            className="min-h-10 shrink-0 px-4 text-xs font-semibold"
-          >
-            {loading === "search" ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                <span>{t.searching}</span>
-              </>
-            ) : (
-              <span>{t.searchButton}</span>
-            )}
-          </Button>
 
           {/* Snappy (180ms scale 0.95) Multi-Entity Suggestions Dropdown with Staggered Rows */}
           {suggestOpen && hasAnySuggestions && suggestions && (
@@ -452,8 +429,6 @@ export function TopBar({
           <div
             ref={langWrapRef}
             className="relative"
-            onMouseEnter={() => setLangOpen(true)}
-            onMouseLeave={() => setLangOpen(false)}
           >
             <button
               type="button"
