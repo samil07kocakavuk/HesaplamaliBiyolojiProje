@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
-import { ArrowLeft, Bell, Calendar, ChevronDown, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Bell, Calendar, ChevronDown, Loader2, X } from "lucide-react";
 
 import { useAuth } from "@/components/mediapulse/auth-provider";
 import { ErrorStateCard } from "@/components/mediapulse/error-state";
@@ -419,7 +419,6 @@ export default function HomePage() {
     void (async () => {
       try {
         const params = new URLSearchParams({
-          category,
           language,
           limit_per_shelf: "12",
         });
@@ -953,6 +952,26 @@ export default function HomePage() {
     }
     return chips;
   }, [submittedQuery, activeShelfGrid, filters, category, language]);
+
+  const personalShelf = useMemo<Shelf | null>(() => {
+    if (personalShelves.length === 0) return null;
+    const seen = new Set<string>();
+    const items = personalShelves
+      .flatMap((shelf) => shelf.items)
+      .filter((item) => {
+        const key = `${item.category}:${item.external_id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    if (items.length === 0) return null;
+    return {
+      id: "personal",
+      title: authCopy.personalSectionTitle,
+      subtitle: "",
+      items,
+    };
+  }, [personalShelves, authCopy.personalSectionTitle]);
 
   const verticalRailItems =
     originShelf?.items && originShelf.items.length > 0
@@ -1498,44 +1517,27 @@ export default function HomePage() {
                           </section>
                         )}
 
-                      {!shelvesLoading &&
-                        personalShelves.length > 0 && (
-                          <div
-                            data-testid="home-personal-shelves"
-                            className="space-y-7 rounded-2xl border border-primary/20 bg-card/45 p-4 sm:p-5"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
-                                <Sparkles className="size-3 text-primary" />
-                                {authCopy.personalSectionTitle}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => router.push("/profile")}
-                                className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-                              >
-                                {authCopy.myProfile} →
-                              </button>
-                            </div>
-                            {personalShelves.map((shelf) => (
-                              <MediaShelf
-                                key={shelf.id}
-                                shelf={shelf}
-                                language={language}
-                                selected={selected}
-                                disabled={false}
-                                onSelectMedia={(item, sh) =>
-                                  selectMediaItem(item, {
-                                    id: sh.id,
-                                    title: sh.title,
-                                    items: sh.items,
-                                  })
-                                }
-                                onShowAll={() => router.push("/profile")}
-                              />
-                            ))}
-                          </div>
-                        )}
+                      {!shelvesLoading && personalShelf && (
+                        <div
+                          data-testid="home-personal-shelves"
+                          className="rounded-2xl border border-primary/20 bg-card/45 p-4 sm:p-5"
+                        >
+                          <MediaShelf
+                            shelf={personalShelf}
+                            language={language}
+                            selected={selected}
+                            disabled={false}
+                            onSelectMedia={(item, sh) =>
+                              selectMediaItem(item, {
+                                id: sh.id,
+                                title: sh.title,
+                                items: sh.items,
+                              })
+                            }
+                            onShowAll={() => router.push("/profile")}
+                          />
+                        </div>
+                      )}
 
                       {!shelvesLoading &&
                         shelves.map((shelf) => (

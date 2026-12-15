@@ -53,6 +53,7 @@ import {
   type Media,
   type ProfileHandoffPayload,
   type ProfileRecommendationsResponse,
+  type Shelf,
   type SeriesEpisodeAlert,
   type SupportedLanguage,
 } from "@/lib/types";
@@ -128,6 +129,26 @@ export default function ProfilePage() {
 
   const langMenuRef = useRef<HTMLDivElement>(null);
   const copy = AUTH_I18N[language];
+
+  const personalShelf = useMemo<Shelf | null>(() => {
+    if (!recs || recs.shelves.length === 0) return null;
+    const seen = new Set<string>();
+    const items = recs.shelves
+      .flatMap((shelf) => shelf.items)
+      .filter((item) => {
+        const key = `${item.category}:${item.external_id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    if (items.length === 0) return null;
+    return {
+      id: "personal",
+      title: copy.personalSectionTitle,
+      subtitle: "",
+      items,
+    };
+  }, [recs, copy.personalSectionTitle]);
   const ui = UI_TEXT[language];
   const currentLang =
     LANGUAGE_OPTIONS.find((l) => l.code === language) ?? LANGUAGE_OPTIONS[0];
@@ -751,33 +772,26 @@ export default function ProfilePage() {
             )}
 
             {recsLoading ? (
-              <div className="space-y-6">
-                {Array.from({ length: 2 }, (_, idx) => (
-                  <div key={idx} className="space-y-3">
-                    <Skeleton className="h-6 w-56" />
-                    <div className="flex gap-4 overflow-hidden">
-                      {Array.from({ length: 5 }, (__, cIdx) => (
-                        <Skeleton
-                          key={cIdx}
-                          className="h-56 w-40 shrink-0 rounded-lg"
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))}
+              <div className="space-y-3">
+                <Skeleton className="h-6 w-56" />
+                <div className="flex gap-4 overflow-hidden">
+                  {Array.from({ length: 5 }, (__, cIdx) => (
+                    <Skeleton
+                      key={cIdx}
+                      className="h-56 w-40 shrink-0 rounded-lg"
+                    />
+                  ))}
+                </div>
               </div>
-            ) : recs && recs.shelves.length > 0 ? (
-              <div className="space-y-7">
-                {recs.shelves.map((shelf) => (
-                  <MediaShelf
-                    key={shelf.id}
-                    shelf={shelf}
-                    language={language}
-                    selected={null}
-                    onSelectMedia={(item) => openMediaOnHome(item)}
-                    onShowAll={() => setTab("library")}
-                  />
-                ))}
+            ) : personalShelf ? (
+              <div className="space-y-3">
+                <MediaShelf
+                  shelf={personalShelf}
+                  language={language}
+                  selected={null}
+                  onSelectMedia={(item) => openMediaOnHome(item)}
+                  onShowAll={() => setTab("library")}
+                />
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
