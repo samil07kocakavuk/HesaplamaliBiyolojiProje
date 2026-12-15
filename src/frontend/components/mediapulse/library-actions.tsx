@@ -64,10 +64,11 @@ export function MediaLibraryActions({
         type="button"
         data-testid="preview-favorite-button"
         aria-pressed={isFavorite}
+        aria-label={isFavorite ? copy.favorited : copy.addToFavorites}
         disabled={busyAction !== null}
         onClick={handleFavorite}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+          "inline-flex size-8 items-center justify-center rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
           isFavorite
             ? "border-rose-500/45 bg-rose-500/12 text-rose-500"
             : "border-border bg-secondary/55 text-foreground hover:border-foreground/35 hover:bg-secondary",
@@ -80,19 +81,19 @@ export function MediaLibraryActions({
             className={cn("size-3.5", isFavorite && "fill-rose-500 text-rose-500")}
           />
         )}
-        <span>{isFavorite ? copy.favorited : copy.addToFavorites}</span>
       </button>
 
       <button
         type="button"
         data-testid="preview-watchlist-button"
         aria-pressed={listStatus === "watchlist"}
+        aria-label={copy.watchlist}
         disabled={busyAction !== null}
         onClick={() => handleStatus("watchlist")}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+          "inline-flex size-8 items-center justify-center rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
           listStatus === "watchlist"
-            ? "border-amber-500/45 bg-amber-500/12 text-amber-600 dark:text-amber-400 font-semibold"
+            ? "border-amber-500/45 bg-amber-500/12 text-amber-600 dark:text-amber-400"
             : "border-border bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground",
         )}
       >
@@ -106,19 +107,19 @@ export function MediaLibraryActions({
             )}
           />
         )}
-        <span>{copy.watchlist}</span>
       </button>
 
       <button
         type="button"
         data-testid="preview-completed-button"
         aria-pressed={listStatus === "completed"}
+        aria-label={copy.completed}
         disabled={busyAction !== null}
         onClick={() => handleStatus("completed")}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+          "inline-flex size-8 items-center justify-center rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
           listStatus === "completed"
-            ? "border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 font-semibold"
+            ? "border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
             : "border-border bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground",
         )}
       >
@@ -127,7 +128,6 @@ export function MediaLibraryActions({
         ) : (
           <CheckCircle2 className="size-3.5" />
         )}
-        <span>{copy.completed}</span>
       </button>
     </div>
   );
