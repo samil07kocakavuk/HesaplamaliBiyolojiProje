@@ -24,20 +24,24 @@ from .api import (
     MediaSearchItem,
     SupportedLanguage,
 )
+from .auth import get_optional_user
 from .config import Settings, get_settings
-from .db import CachedPayload
+from .db import CachedPayload, User
 from .dependencies import (
     get_session,
     get_steam_client,
     get_tmdb_client,
+    get_watchmode_client,
     get_youtube_client,
 )
 from .facts import MediaFacts
 from .integrations.hltb import lookup_hltb
 from .integrations.steam import SteamClient, SteamError
 from .integrations.tmdb import TMDBClient, TMDBError
+from .integrations.watchmode import WatchmodeClient
 from .integrations.youtube import YouTubeClient
 from .models import Category, Media, is_released, release_year
+from .profile import record_search_history
 from .services.cache import get_cached_analysis, get_media_item
 from .text import clean_text
 
@@ -441,19 +445,20 @@ def _primary_award_for_region(category: Category, region: str) -> str:
 PROVIDER_DEEP_LINKS: dict[str, tuple[str, str]] = {
     "netflix": ("Netflix", "https://www.netflix.com/search?q={q}"),
     "prime": ("Prime Video", "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}"),
-    "disney": ("Disney+", "https://www.disneyplus.com/"),
+    "disney": ("Disney+", "https://www.disneyplus.com/search?q={q}"),
     "mubi": ("MUBI", "https://mubi.com/en/search/films?query={q}"),
-    "max": ("Max", "https://www.max.com/"),
+    "max": ("Max", "https://www.max.com/search?q={q}"),
     "apple": ("Apple TV+", "https://tv.apple.com/search?term={q}"),
     "exxen": ("Exxen", "https://www.exxen.com/tr"),
     "tabii": ("tabii", "https://www.tabii.com/tr"),
     "tod": ("TOD", "https://www.todtv.com.tr/"),
     "tvplus": ("TV+", "https://tvplus.com.tr/"),
     "gain": ("GAİN", "https://www.gain.tv/"),
-    "hulu": ("Hulu", "https://www.hulu.com/"),
-    "paramount": ("Paramount+", "https://www.paramountplus.com/"),
-    "peacock": ("Peacock", "https://www.peacocktv.com/"),
+    "hulu": ("Hulu", "https://www.hulu.com/search?q={q}"),
+    "paramount": ("Paramount+", "https://www.paramountplus.com/search/?q={q}"),
+    "peacock": ("Peacock", "https://www.peacocktv.com/search?q={q}"),
     "crunchyroll": ("Crunchyroll", "https://www.crunchyroll.com/search?q={q}"),
+    "blutv": ("BluTV", "https://www.blutv.com/arama?q={q}"),
     "canalplus": ("Canal+", "https://www.canalplus.com/"),
     "youtube": ("YouTube", "https://www.youtube.com/results?search_query={q}"),
     "steam": ("Steam", "https://store.steampowered.com/app/{id}/"),
@@ -513,8 +518,10 @@ def _provider_slug(name: str) -> str:
         return "crunchyroll"
     if "canal+" in low or "canal plus" in low:
         return "canalplus"
-    if "max" in low or "hbo" in low or "blutv" in low:
+    if "max" in low or "hbo" in low:
         return "max"
+    if "blutv" in low:
+        return "blutv"
     if "apple" in low:
         return "apple"
     if "youtube" in low or "google play" in low:
@@ -738,6 +745,7 @@ async def _tmdb_endpoint_items(
     extra_params: dict[str, Any] | None = None,
     pages: tuple[int, ...] = (1,),
     limit: int = 36,
+    min_vote_count: int = 0,
 ) -> list[Media]:
     locale = TMDB_LOCALES.get(language, "en-US")
     responses = await asyncio.gather(
@@ -779,6 +787,8 @@ async def _tmdb_endpoint_items(
                 or ""
             )
             if not is_released(rel):
+                continue
+            if int(raw.get("vote_count") or 0) < min_vote_count:
                 continue
             item = tmdb._media_from_payload(raw, category)
             if item.external_id in seen:
@@ -1032,9 +1042,22 @@ async def _build_movie_shelves(
     tmdb: TMDBClient, steam: SteamClient, language: str, region: str
 ) -> list[Shelf]:
     today = date.today().isoformat()
+    recent_start = (date.today() - timedelta(days=30)).isoformat()
+    classic_cutoff = (date.today() - timedelta(days=365 * 10)).isoformat()
     reg = (region or "TR").upper()
     specs = [
-        ("popular", "popular_movie", "movie/popular", {}, (1, 2)),
+        (
+            "popular",
+            "popular_movie",
+            "discover/movie",
+            {
+                "sort_by": "popularity.desc",
+                "vote_count.gte": 100,
+                "primary_release_date.gte": recent_start,
+                "primary_release_date.lte": today,
+            },
+            (1, 2),
+        ),
         (
             "regional",
             "regional_movie",
@@ -1049,7 +1072,18 @@ async def _build_movie_shelves(
             else {"region": "US", "sort_by": "popularity.desc"},
             (1, 2),
         ),
-        ("top_rated", "top_rated_movie", "movie/top_rated", {}, (1, 2)),
+        (
+            "top_rated",
+            "top_rated_movie",
+            "discover/movie",
+            {
+                "sort_by": "vote_average.desc",
+                "vote_average.gte": 8.0,
+                "vote_count.gte": 5000,
+                "primary_release_date.lte": classic_cutoff,
+            },
+            (1, 2),
+        ),
         (
             "hidden_gems",
             "hidden_gems_movie",
@@ -1102,9 +1136,8 @@ async def _build_movie_shelves(
             (1, 2),
         ),
     ]
-    award_task = _resolve_award_pool(
-        _primary_award_for_region("movie", reg), "movie", language, tmdb, steam
-    )
+    min_votes = {"popular": 100, "regional": 25, "top_rated": 5000}
+    award_task = _resolve_award_pool("oscar", "movie", language, tmdb, steam)
     endpoint_tasks = [
         _tmdb_endpoint_items(
             tmdb,
@@ -1114,11 +1147,13 @@ async def _build_movie_shelves(
             extra_params=extra,
             pages=pages,
             limit=40,
+            min_vote_count=min_votes.get(shelf_id, 0),
         )
-        for _, _, path, extra, pages in specs
+        for shelf_id, _, path, extra, pages in specs
     ]
     results = await asyncio.gather(award_task, *endpoint_tasks, return_exceptions=True)
     award_items = results[0] if not isinstance(results[0], Exception) else []
+    award_items = [item for item in award_items if item.vote_count >= 100]
 
     raw_shelves: list[tuple[str, str, str, list[Media]]] = []
     for idx, (shelf_id, copy_key, _, _, _) in enumerate(specs):
@@ -1137,9 +1172,21 @@ async def _build_series_shelves(
     tmdb: TMDBClient, steam: SteamClient, language: str, region: str
 ) -> list[Shelf]:
     today = date.today().isoformat()
+    recent_start = (date.today() - timedelta(days=60)).isoformat()
     reg = (region or "TR").upper()
     specs = [
-        ("popular", "popular_series", "tv/popular", {}, (1, 2)),
+        (
+            "popular",
+            "popular_series",
+            "discover/tv",
+            {
+                "sort_by": "popularity.desc",
+                "vote_count.gte": 30,
+                "first_air_date.gte": recent_start,
+                "first_air_date.lte": today,
+            },
+            (1, 2),
+        ),
         (
             "regional",
             "regional_series",
@@ -1152,7 +1199,18 @@ async def _build_series_shelves(
             },
             (1, 2),
         ),
-        ("top_rated", "top_rated_series", "tv/top_rated", {}, (1, 2)),
+        (
+            "top_rated",
+            "top_rated_series",
+            "discover/tv",
+            {
+                "sort_by": "vote_average.desc",
+                "vote_average.gte": 8.0,
+                "vote_count.gte": 1500,
+                "first_air_date.lte": today,
+            },
+            (1, 2),
+        ),
         ("on_the_air", "on_the_air_series", "tv/on_the_air", {}, (1, 2)),
         (
             "hidden_gems",
@@ -1192,9 +1250,8 @@ async def _build_series_shelves(
             (1, 2),
         ),
     ]
-    award_task = _resolve_award_pool(
-        _primary_award_for_region("series", reg), "series", language, tmdb, steam
-    )
+    min_votes = {"popular": 30, "regional": 15, "top_rated": 1500}
+    award_task = _resolve_award_pool("emmy", "series", language, tmdb, steam)
     endpoint_tasks = [
         _tmdb_endpoint_items(
             tmdb,
@@ -1204,11 +1261,13 @@ async def _build_series_shelves(
             extra_params=extra,
             pages=pages,
             limit=40,
+            min_vote_count=min_votes.get(shelf_id, 0),
         )
-        for _, _, path, extra, pages in specs
+        for shelf_id, _, path, extra, pages in specs
     ]
     results = await asyncio.gather(award_task, *endpoint_tasks, return_exceptions=True)
     award_items = results[0] if not isinstance(results[0], Exception) else []
+    award_items = [item for item in award_items if item.vote_count >= 100]
 
     raw_shelves: list[tuple[str, str, str, list[Media]]] = []
     for idx, (shelf_id, copy_key, _, _, _) in enumerate(specs):
@@ -1287,7 +1346,7 @@ async def get_shelves(
 ) -> ShelvesResponse:
     reg = region.upper()
     mem_key = (category, language, reg)
-    db_key = f"shelves:v2:{category}:{language}:{reg}"
+    db_key = f"shelves:v5:{category}:{language}:{reg}"
     now = time.monotonic()
 
     cached = _shelves_cache.get(mem_key)
@@ -1731,7 +1790,15 @@ async def discover_media(
     limit: int = Query(default=24, ge=1, le=60),
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
+    session: AsyncSession = Depends(get_session),
+    user: User | None = Depends(get_optional_user),
 ) -> CatalogPage:
+    if offset == 0 and q.strip() and user is not None and user.history_enabled:
+        try:
+            await record_search_history(session, user, category, q.strip())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Keşif arama geçmişi kaydedilemedi: %s", exc)
+
     reg = region.upper()
     cur_year = date.today().year
     if year_from is not None:
@@ -2431,8 +2498,10 @@ def _build_provider_links(
             url = (
                 direct_hit[1]
                 if direct_hit
-                else (tmdb_watch_link or f"https://www.google.com/search?q={encoded_q}")
+                else tmdb_watch_link
             )
+        if not url:
+            continue
         final_logo = logo_url or (direct_hit[2] if direct_hit else "")
         links.append(
             WatchProviderLink(
@@ -2458,6 +2527,7 @@ async def preview_media(
     tmdb: TMDBClient = Depends(get_tmdb_client),
     steam: SteamClient = Depends(get_steam_client),
     youtube: YouTubeClient = Depends(get_youtube_client),
+    watchmode: WatchmodeClient = Depends(get_watchmode_client),
 ) -> PreviewResponse:
     if not external_id.isdigit():
         raise HTTPException(status_code=400, detail="Geçersiz medya kimliği.")
@@ -2742,7 +2812,7 @@ async def preview_media(
                     params={**base_p},
                     headers=tmdb._headers(),
                 )
-                facts_req = tmdb.facts(category, item_id)
+                facts_req = tmdb.facts(category, item_id, region=reg)
 
                 resp, img_resp, prov_resp, facts = await asyncio.gather(
                     detail_req,
@@ -2861,6 +2931,23 @@ async def preview_media(
                     tmdb_watch_link,
                     direct_offers=direct_offers,
                 )
+                watchmode_sources = await watchmode.sources(
+                    category, item_id, reg
+                )
+                if watchmode_sources:
+                    facts.streaming_services = [
+                        source.name for source in watchmode_sources[:6]
+                    ]
+                    watch_links = _build_provider_links(
+                        [],
+                        media.original_title or media.title,
+                        external_id,
+                        tmdb_watch_link,
+                        direct_offers=[
+                            (source.name, source.url, "")
+                            for source in watchmode_sources
+                        ],
+                    )
 
                 # Credits: Directors / Creators + Top Cast
                 credits = detail.get("credits") or {}

@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     gemini_web_search_max_opinions: int = 12
     hltb_enabled: bool = True
     hltb_timeout_seconds: int = 12
+    watchmode_api_key: str = ""
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/mediapulse"
     static_dir: str = ""
@@ -36,6 +37,11 @@ class Settings(BaseSettings):
     rate_limit_per_day: int = 300
     admin_token: str = ""
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    auth_secret_key: str = "mediapulse-dev-secret-change-in-prod"
+    auth_token_ttl_hours: int = 168
+    google_client_id: str = ""
+    google_client_secret: str = ""
 
 
 @lru_cache

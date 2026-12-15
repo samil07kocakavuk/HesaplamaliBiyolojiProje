@@ -1,5 +1,8 @@
 .env
-.env.local
+.env.*
+!.env.example
+.env2
+env
 __pycache__/
 node_modules/
 .venv/

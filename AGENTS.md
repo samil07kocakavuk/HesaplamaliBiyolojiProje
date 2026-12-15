@@ -1,6 +1,6 @@
 # MediaPulse — Agent Çalışma Kuralları
 
-1. Ürün kapsamı: film, dizi ve oyun arama; TMDB/Trakt/Steam/YouTube yorumlarını Gemini ile özetleme; katalog ve tek analiz geri bildirimi. Kullanıcı hesabı ve ödeme sistemi MVP dışıdır.
+1. Ürün kapsamı: film, dizi ve oyun arama; TMDB/Trakt/Steam/YouTube yorumlarını Gemini ile özetleme; katalog ve tek analiz geri bildirimi; opsiyonel kullanıcı hesabı (e-posta/şifre + Google OAuth), kişisel profil, favori/izleme-oynama listeleri, arama/inceleme geçmişi, kişiye özel öneriler ve favori dizilerde yeni bölüm takibi. Misafir ziyaretçiler giriş zorunluluğu olmadan siteyi doğrudan kullanabilir. Ödeme sistemi kapsam dışıdır.
 2. Kaynaklar: TMDB, Trakt, Steam Store/AppDetails, YouTube Data API. Oyun katalog popülerliği için SteamSpy, süreklilik için CheapShark kullanılır. X/Twitter, Reddit, IMDb veya Letterboxd scraping yapılmaz.
 3. Gemini yalnızca temizlenmiş yorumları özetler. Modelin ürettiği kaynak URL’leri toplanan gerçek URL’lerle eşleşmiyorsa atılır. Kaynak URL’leri analiz UI’ında gösterilmez; doğrulama backend’de kalır.
 4. Google Search grounding opsiyoneldir ve `GEMINI_WEB_SEARCH_ENABLED` ile açılır. Grounding citation’ı olmayan web URL’si kabul edilmez. Mevcut anahtarda kota yoksa özellik kapalı kalır.

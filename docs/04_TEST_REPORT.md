@@ -29,11 +29,11 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 Son çalıştırma (2026-12-14):
 
-- `pytest tests/backend -q` → **49 passed**, 1 Starlette deprecation warning
+- `pytest tests/backend -q` → **62 passed**, 1 Starlette deprecation warning
 - `ruff check src/backend tests scripts` → **All checks passed**
 - `npx tsc --noEmit` → **başarılı**
 - `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
-- `npm run test:e2e` → **3 passed** (Playwright/Chromium; yeni sidebar/raflar, önizleme, tema ve ülke seçici)
+- `npm run test:e2e` → **4 passed** (Playwright/Chromium; yeni sidebar/raflar, önizleme, tema ve ülke seçici)
 - SonarCloud Quality Gate → **OK**; reliability/security/maintainability **1**, duplication **%0.6**, yeni bug/vulnerability **0**
 - PostgreSQL migration testi → eski `media_items` şemasındaki film kaydı korundu; `source`, `external_id`, nullable `tmdb_id` ve `(category, source, external_id)` unique index oluştu; aynı sayısal ID ile dizi kaydı eklendi
 - Gerçek kaynak smoke → TMDB TV “Breaking Bad” 8 review, Trakt show 30 yorum, Steam “ELDEN RING” 30 yorum; Steam detay yılı 2022
@@ -48,6 +48,10 @@ Son çalıştırma (2026-12-14):
 - Steam geliştirici araması → `FromSoftware` için yalnızca doğrulanmış FromSoftware oyunları döndü; `Unrelated Studio` elendi
 - Dizi kişi filtresi → oyuncu/yaratıcı seçiminde tür, yıl, puan ve sıralama filtreleri uygulandı; `66633` için eski/yeni drama ayrımı doğrulandı
 - Otomatik retry → ilk yanıt 503 olduğunda rafların ikinci denemede yüklendiği Playwright ile doğrulandı; Steam StoreBrowse 503 retry testi de geçti
+- Haftalık raf → gelecek çıkışlı filmler 30 günlük pencere + `primary_release_date.lte` ile elendi; puan/vote eşiği ve klasik film kesimi uygulandı
+- Sağlayıcı bağlantısı → BluTV artık Max’e değil BluTV’ye gidiyor; bilinmeyen sağlayıcılarda Google yerine TMDB bölge bağlantısı kullanılıyor
+- Watchmode → TMDB ID eşlemesi ve TR/US kaynak ayrımı mock API testiyle doğrulandı
+- Profil kütüphanesi → oyun kapakları 2:3 ortak kart çerçevesinde `object-contain` ile hizalandı
 - Yayın filtresi → TMDB 2999 tarihli film ve Steam `coming_soon` oyunu katalog/arama sonucundan çıkarıldı
 - Gerçek dizi analizi (Breaking Bad) → **58/58 yorum etiketlendi**, 9 kaynak (3 TMDB + 3 Trakt + 3 YouTube), **11.8 sn**, olumlu karar
 - Gerçek oyun analizi (ELDEN RING) → **50/50 yorum etiketlendi**, 7 kaynak (4 Steam + 3 YouTube), **14.4 sn**, “Oyna” kararı; Steam + YouTube kaynakları UI’da görüldü

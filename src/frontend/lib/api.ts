@@ -30,16 +30,65 @@ function retryDelay(attempt: number, response: Response, base: number): number {
   return Math.min(base * 2 ** attempt + Math.random() * 150, 4000);
 }
 
+export const AUTH_TOKEN_STORAGE_KEY = "mediapulse_auth_token";
+
+export function getStoredAuthToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token && token.trim()) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token.trim());
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+function withOptionalAuthHeaders(
+  input: RequestInfo | URL,
+  init: RequestInit,
+): RequestInit {
+  const urlStr =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.toString()
+        : input.url;
+  if (!urlStr.includes("/api/")) {
+    return init;
+  }
+  const token = getStoredAuthToken();
+  if (!token) {
+    return init;
+  }
+  const headers = new Headers(init.headers);
+  if (!headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  return { ...init, headers };
+}
+
 /** Retries transient network/5xx/429 failures without retrying 4xx responses. */
 export async function fetchWithRetry(
   input: RequestInfo | URL,
   init: RequestInit = {},
   { attempts = 3, baseDelayMs = 350 }: RetryOptions = {},
 ): Promise<Response> {
+  const requestInit = withOptionalAuthHeaders(input, init);
   let lastError: unknown;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      const response = await fetch(input, init);
+      const response = await fetch(input, requestInit);
       if (!RETRYABLE_STATUS.has(response.status) || attempt === attempts - 1) {
         return response;
       }

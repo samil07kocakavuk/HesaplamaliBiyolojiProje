@@ -9,9 +9,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .api import router
+from .auth import router as auth_router
 from .config import get_settings
 from .dependencies import get_session
 from .discovery import router as discovery_router
+from .personalization import router as personalization_router
+from .profile import router as profile_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -30,6 +33,9 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(discovery_router)
+app.include_router(auth_router)
+app.include_router(profile_router)
+app.include_router(personalization_router)
 
 
 @app.get("/health")
@@ -44,6 +50,23 @@ async def health(session: AsyncSession = Depends(get_session)) -> JSONResponse:
     return JSONResponse(content={"status": "ok", "db": "ok"})
 
 
+class ExtensionlessStaticFiles(StaticFiles):
+    """Serve exported Next.js pages such as /auth from auth.html."""
+
+    async def get_response(self, path: str, scope):  # type: ignore[no-untyped-def]
+        response = await super().get_response(path, scope)
+        if response.status_code == 404 and not Path(path).suffix:
+            html_path = f"{path.rstrip('/')}.html"
+            html_response = await super().get_response(html_path, scope)
+            if html_response.status_code == 200:
+                return html_response
+        return response
+
+
 _static_dir = Path(settings.static_dir) if settings.static_dir else None
 if _static_dir is not None and _static_dir.is_dir():
-    app.mount("/", StaticFiles(directory=str(_static_dir), html=True), name="frontend")
+    app.mount(
+        "/",
+        ExtensionlessStaticFiles(directory=str(_static_dir), html=True),
+        name="frontend",
+    )

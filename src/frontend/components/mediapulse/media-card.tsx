@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Film, Gamepad2, Tv } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Film, Gamepad2, Heart, Tv } from "lucide-react";
 
+import {
+  mediaLibraryKey,
+  useAuth,
+} from "@/components/mediapulse/auth-provider";
 import type { Category, Media } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +21,7 @@ export function MediaCard({
   note,
   selected = false,
   compact = false,
+  uniformPoster = false,
   className,
   onSelect,
   disabled,
@@ -25,14 +30,35 @@ export function MediaCard({
   note?: string;
   selected?: boolean;
   compact?: boolean;
+  uniformPoster?: boolean;
   className?: string;
   onSelect: (item: Media) => void;
   disabled?: boolean;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [favBusy, setFavBusy] = useState(false);
+  const { libraryMap, toggleFavorite } = useAuth();
+  const libEntry = libraryMap[mediaLibraryKey(item.category, item.external_id)];
+  const isFavorite = Boolean(libEntry?.is_favorite);
+  const listStatus = libEntry?.list_status ?? "none";
+
   const year = item.release_date ? item.release_date.slice(0, 4) : "";
   const Icon = categoryIcons[item.category];
   const showImage = Boolean(item.image_url) && !imgFailed;
+
+  async function handleCardFavorite(event: React.MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    event.preventDefault();
+    if (favBusy) return;
+    setFavBusy(true);
+    try {
+      await toggleFavorite(item);
+    } catch {
+      // Handled gracefully
+    } finally {
+      setFavBusy(false);
+    }
+  }
 
   if (compact) {
     return (
@@ -44,7 +70,7 @@ export function MediaCard({
           onClick={() => onSelect(item)}
           className={cn(
             `media-card ${item.category}`,
-            "group flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+            "group flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-[background-color,border-color,transform] duration-150 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
             selected
               ? "border-primary bg-secondary text-foreground"
               : "border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground",
@@ -98,7 +124,7 @@ export function MediaCard({
   }
 
   return (
-    <div role="listitem" className={className}>
+    <div role="listitem" className={cn("relative group/card", className)}>
       <button
         type="button"
         aria-pressed={selected}
@@ -106,14 +132,16 @@ export function MediaCard({
         onClick={() => onSelect(item)}
         className={cn(
           `media-card ${item.category}`,
-          "group flex w-full flex-col gap-2 text-left transition-transform duration-200 cursor-pointer hover:-translate-y-1 focus-visible:outline-none disabled:cursor-wait disabled:opacity-55 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+          "group flex w-full flex-col gap-2 text-left transition-transform duration-200 cursor-pointer active:scale-[0.98] active:translate-y-0 hover:-translate-y-1 focus-visible:outline-none disabled:cursor-wait disabled:opacity-55 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
         )}
       >
         <span
           aria-hidden="true"
           className={cn(
             "media-poster relative block w-full overflow-hidden rounded-lg border bg-card transition-colors duration-200",
-            item.category === "game" ? "aspect-[460/215]" : "aspect-[2/3]",
+            item.category === "game" && !uniformPoster
+              ? "aspect-[460/215]"
+              : "aspect-[2/3]",
             selected
               ? "border-foreground ring-2 ring-foreground/30"
               : "border-border group-hover:border-foreground/55 group-focus-visible:border-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring",
@@ -125,7 +153,10 @@ export function MediaCard({
               alt=""
               loading="lazy"
               onError={() => setImgFailed(true)}
-              className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              className={cn(
+                "h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+                "object-cover",
+              )}
             />
           ) : (
             <span className="flex h-full w-full flex-col justify-between bg-card p-3.5 text-muted-foreground">
@@ -140,6 +171,23 @@ export function MediaCard({
           {selected && (
             <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-primary text-primary-foreground shadow-md">
               <Check className="size-3.5 stroke-[2.75]" />
+            </span>
+          )}
+
+          {!selected && listStatus !== "none" && (
+            <span
+              className={cn(
+                "absolute top-2 right-2 grid size-6 place-items-center rounded-full border border-white/15 bg-zinc-950/75 shadow-sm backdrop-blur-sm",
+                listStatus === "completed"
+                  ? "text-emerald-400"
+                  : "text-amber-400",
+              )}
+            >
+              {listStatus === "completed" ? (
+                <CheckCircle2 className="size-3.5" />
+              ) : (
+                <Bookmark className="size-3 fill-current" />
+              )}
             </span>
           )}
         </span>
@@ -159,6 +207,26 @@ export function MediaCard({
             </span>
           )}
         </span>
+      </button>
+
+      {/* Sibling Floating Favorite Button (valid semantic HTML, redirects guest to /auth) */}
+      <button
+        type="button"
+        data-testid={`card-favorite-${item.category}-${item.external_id}`}
+        aria-label={isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
+        aria-pressed={isFavorite}
+        disabled={favBusy || disabled}
+        onClick={handleCardFavorite}
+        className={cn(
+          "absolute top-2 left-2 z-10 grid size-7 place-items-center rounded-full border backdrop-blur-md transition-all duration-150 cursor-pointer active:scale-90 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isFavorite
+            ? "border-rose-500/50 bg-zinc-950/80 text-rose-500 opacity-100 shadow-sm"
+            : "border-white/20 bg-zinc-950/70 text-zinc-100 opacity-0 group-hover/card:opacity-100 max-sm:opacity-95 hover:scale-105 hover:text-rose-400",
+        )}
+      >
+        <Heart
+          className={cn("size-3.5", isFavorite && "fill-rose-500 text-rose-500")}
+        />
       </button>
     </div>
   );

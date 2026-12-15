@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
 import {
+  Bell,
   Building2,
   ChevronDown,
   Loader2,
+  LogIn,
+  LogOut,
   Moon,
   Search,
   SlidersHorizontal,
@@ -13,10 +17,16 @@ import {
   X,
 } from "lucide-react";
 
+import {
+  avatarColorClasses,
+  useAuth,
+  userInitials,
+} from "@/components/mediapulse/auth-provider";
 import { CountryFlag } from "@/components/mediapulse/brand-icons";
 import { MediaPulseLogo } from "@/components/mediapulse/logo";
 import { Button } from "@/components/ui/button";
 import { fetchWithRetry } from "@/lib/api";
+import { AUTH_I18N } from "@/lib/auth-i18n";
 import { LANGUAGE_OPTIONS, UI_TEXT } from "@/lib/i18n";
 import type {
   Category,
@@ -69,13 +79,18 @@ export function TopBar({
   onResetAll: () => void;
 }) {
   const t = UI_TEXT[language];
+  const authCopy = AUTH_I18N[language];
+  const router = useRouter();
+  const { user, episodeBadgeCount, logout } = useAuth();
   const isDark = theme === "dark";
   const inputRef = useRef<HTMLInputElement>(null);
   const searchWrapRef = useRef<HTMLFormElement>(null);
   const langWrapRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const [langOpen, setLangOpen] = useState(false);
   const [langMounted, setLangMounted] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestResponse | null>(null);
   const [suggestLoading, setSuggestLoading] = useState(false);
@@ -105,6 +120,7 @@ export function TopBar({
       } else if (event.key === "Escape") {
         setSuggestOpen(false);
         setLangOpen(false);
+        setUserMenuOpen(false);
       }
     }
     function handleOutside(event: MouseEvent) {
@@ -114,6 +130,9 @@ export function TopBar({
       }
       if (langWrapRef.current && !langWrapRef.current.contains(target)) {
         setLangOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setUserMenuOpen(false);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
@@ -237,7 +256,7 @@ export function TopBar({
                 aria-hidden="true"
               />
             )}
-            {query || hasActiveQuery ? (
+            {(query || hasActiveQuery) && (
               <button
                 type="button"
                 onClick={() => {
@@ -249,31 +268,8 @@ export function TopBar({
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>
-            ) : (
-              <kbd
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 hidden rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block"
-              >
-                /
-              </kbd>
             )}
           </div>
-
-          <Button
-            type="submit"
-            size="sm"
-            disabled={loading !== null || !query.trim()}
-            className="min-h-10 shrink-0 px-4 text-xs font-semibold"
-          >
-            {loading === "search" ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                <span>{t.searching}</span>
-              </>
-            ) : (
-              <span>{t.searchButton}</span>
-            )}
-          </Button>
 
           {/* Snappy (180ms scale 0.95) Multi-Entity Suggestions Dropdown with Staggered Rows */}
           {suggestOpen && hasAnySuggestions && suggestions && (
@@ -433,8 +429,6 @@ export function TopBar({
           <div
             ref={langWrapRef}
             className="relative"
-            onMouseEnter={() => setLangOpen(true)}
-            onMouseLeave={() => setLangOpen(false)}
           >
             <button
               type="button"
@@ -493,6 +487,129 @@ export function TopBar({
               </div>
             )}
           </div>
+
+          {/* Auth / Personal Profile Action + Episode Notification Badge */}
+          {user ? (
+            <div ref={userMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="topbar-profile-button"
+                onClick={() => setUserMenuOpen((open) => !open)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-transparent px-2 text-xs font-medium text-foreground transition-colors cursor-pointer hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt=""
+                    className="size-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    className={cn(
+                      "grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold tracking-tight",
+                      avatarColorClasses(user.avatar_color),
+                    )}
+                  >
+                    {userInitials(user.display_name, user.email)}
+                  </span>
+                )}
+                <span className="hidden max-w-[96px] truncate sm:inline">
+                  {user.display_name}
+                </span>
+
+                {episodeBadgeCount > 0 && (
+                  <span
+                    data-testid="episode-notification-badge"
+                    title={authCopy.newEpisodesBadge}
+                    className="absolute -top-1.5 -right-1.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-bold text-white shadow-sm"
+                  >
+                    {episodeBadgeCount}
+                  </span>
+                )}
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  className="shadow-popover absolute top-full right-0 z-50 mt-1.5 w-56 rounded-xl border border-border bg-popover p-1.5"
+                >
+                  <div className="border-b border-border px-2.5 py-2">
+                    <p className="truncate text-xs font-semibold text-foreground">
+                      {user.display_name}
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {user.email}
+                    </p>
+                  </div>
+
+                  <div className="mt-1 space-y-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="menu-profile-link"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        router.push("/profile");
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <User className="size-3.5 text-muted-foreground" />
+                        <span>{authCopy.myProfile}</span>
+                      </span>
+                      {episodeBadgeCount > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-500">
+                          <Bell className="size-2.5" />
+                          {episodeBadgeCount}
+                        </span>
+                      )}
+                    </button>
+
+                    {episodeBadgeCount > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          router.push("/profile?tab=episodes");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-500 transition-colors hover:bg-rose-500/10 cursor-pointer"
+                      >
+                        <Bell className="size-3.5" />
+                        <span>{authCopy.tabEpisodes}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="menu-logout-button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        logout();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+                    >
+                      <LogOut className="size-3.5" />
+                      <span>{authCopy.signOut}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-testid="topbar-login-button"
+              onClick={() => router.push("/auth?mode=login")}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <LogIn className="size-3.5" aria-hidden="true" />
+              <span className="whitespace-nowrap">{authCopy.signIn}</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

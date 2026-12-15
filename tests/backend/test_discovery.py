@@ -33,12 +33,39 @@ async def test_shelves_dedupe_suggest_awards_and_rich_preview() -> None:
                             "title": "Dune: Part Two",
                             "release_date": "2024-02-28",
                             "poster_path": "/dune2.jpg",
+                            "vote_count": 5200,
                         },
                         {
                             "id": 157336,
                             "title": "Interstellar",
                             "release_date": "2014-11-05",
                             "poster_path": "/interstellar.jpg",
+                            "vote_count": 24000,
+                        },
+                    ]
+                },
+            )
+        if (
+            path == "/3/discover/movie"
+            and request.url.params.get("with_origin_country")
+        ):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": 278,
+                            "title": "The Shawshank Redemption",
+                            "release_date": "1994-09-23",
+                            "poster_path": "/shawshank.jpg",
+                            "vote_count": 26000,
+                        },
+                        {
+                            "id": 238,
+                            "title": "The Godfather",
+                            "release_date": "1972-03-14",
+                            "poster_path": "/godfather.jpg",
+                            "vote_count": 20000,
                         },
                     ]
                 },
@@ -53,18 +80,21 @@ async def test_shelves_dedupe_suggest_awards_and_rich_preview() -> None:
                             "title": "Dune: Part Two",
                             "release_date": "2024-02-28",
                             "poster_path": "/dune2.jpg",
+                            "vote_count": 5200,
                         },
                         {
                             "id": 278,
                             "title": "The Shawshank Redemption",
                             "release_date": "1994-09-23",
                             "poster_path": "/shawshank.jpg",
+                            "vote_count": 26000,
                         },
                         {
                             "id": 238,
                             "title": "The Godfather",
                             "release_date": "1972-03-14",
                             "poster_path": "/godfather.jpg",
+                            "vote_count": 20000,
                         },
                     ]
                 },
@@ -366,3 +396,24 @@ async def test_translate_keywords_fallbacks_on_error() -> None:
         result = await translate_keywords(http, settings, original, "Turkish")
 
     assert result == original
+
+
+def test_provider_links_use_real_provider_pages() -> None:
+    assert discovery._provider_slug("BluTV") == "blutv"
+    links = discovery._build_provider_links(
+        [("BluTV", "")],
+        "Dune",
+        "693134",
+        "https://www.themoviedb.org/movie/693134/watch?locale=TR",
+    )
+    assert links[0].slug == "blutv"
+    assert links[0].url.startswith("https://www.blutv.com/")
+
+    fallback = discovery._build_provider_links(
+        [("Local Stream", "")],
+        "Dune",
+        "693134",
+        "https://www.themoviedb.org/movie/693134/watch?locale=TR",
+    )
+    assert fallback[0].url.startswith("https://www.themoviedb.org/")
+    assert "google.com" not in fallback[0].url

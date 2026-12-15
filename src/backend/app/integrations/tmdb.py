@@ -182,7 +182,10 @@ class TMDBClient:
 
 
     async def facts(
-        self, category: CatalogueCategory, external_id: int
+        self,
+        category: CatalogueCategory,
+        external_id: int,
+        region: str = "TR",
     ) -> MediaFacts:
         if category not in {"movie", "series"}:
             raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
@@ -202,7 +205,7 @@ class TMDBClient:
             self.http.get(rating_url, params=params, headers=self._headers()),
             self.http.get(
                 providers_url,
-                params={**self._params(), "watch_region": "TR"},
+                params={**self._params(), "watch_region": region.upper()},
                 headers=self._headers(),
             ),
             return_exceptions=True,
