@@ -232,7 +232,7 @@ export function FilterSidebar({
               disabled={disabled}
               onClick={() => handleTabSwitch(item)}
               className={cn(
-                "concentric-child relative z-10 flex min-h-9 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-xs font-medium transition-colors duration-200 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "concentric-child relative z-10 flex min-h-9 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-xs font-medium transition-[color,transform] duration-200 ease-in-out cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 active
                   ? "font-semibold text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",

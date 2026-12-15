@@ -12,6 +12,7 @@ from .db import async_session_factory
 from .integrations.steam import SteamClient
 from .integrations.tmdb import TMDBClient
 from .integrations.trakt import TraktClient
+from .integrations.watchmode import WatchmodeClient
 from .integrations.youtube import YouTubeClient
 from .services.limits import SlidingWindowLimiter
 
@@ -56,6 +57,13 @@ def get_steam_client(
     settings: Settings = Depends(get_settings),
 ) -> SteamClient:
     return SteamClient(http, settings)
+
+
+def get_watchmode_client(
+    http: httpx.AsyncClient = Depends(get_http_client),
+    settings: Settings = Depends(get_settings),
+) -> WatchmodeClient:
+    return WatchmodeClient(http, settings)
 
 
 @lru_cache

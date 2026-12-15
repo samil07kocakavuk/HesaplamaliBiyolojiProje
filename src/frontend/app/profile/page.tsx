@@ -1006,7 +1006,10 @@ export default function ProfilePage() {
                     external_id: entry.external_id,
                     title: entry.title,
                     release_date: entry.release_date,
-                    image_url: entry.image_url,
+                    image_url:
+                      entry.category === "game"
+                        ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${entry.external_id}/library_600x900.jpg`
+                        : entry.image_url,
                   };
                   return (
                     <div
@@ -1015,6 +1018,7 @@ export default function ProfilePage() {
                     >
                       <MediaCard
                         item={mediaItem}
+                        uniformPoster
                         onSelect={(picked) => openMediaOnHome(picked)}
                       />
                       <div className="flex items-center gap-1">

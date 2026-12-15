@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     gemini_web_search_max_opinions: int = 12
     hltb_enabled: bool = True
     hltb_timeout_seconds: int = 12
+    watchmode_api_key: str = ""
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/mediapulse"
     static_dir: str = ""

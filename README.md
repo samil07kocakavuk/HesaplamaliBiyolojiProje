@@ -187,7 +187,7 @@ Analiz isteği:
 }
 ```
 
-`external_id` film/dizi için TMDB kimliği, oyun için Steam AppID’dir. Arama ve katalog yanıtları `category`, `source`, `external_id`, `title`, `release_date` ve `image_url` alanlarını döner. Oyun araması SteamSpy indeksi üzerinden yerelde yapılır; seçilen AppID’lerin künyesi ve fragmanı resmi `IStoreBrowseService` ile tek batch istekte alınır. Böylece Steam mağaza HTML/arama uçlarına istek atılmaz. Oyun fragmanı öncelikle YouTube Data API’den, yoksa Steam StoreBrowse’dan gelir; oyun kataloğu önce SteamSpy popüler listelerinden (2 hafta / tüm zamanlar; ccu/positive sırası), sonra CheapShark Steam fırsat sayfalarından alınır; oyun kapakları 460×215 Steam header görseliyle gösterilir; donanım/DLC başlıkları ve gelecek çıkışlı oyunlar elenir.
+`external_id` film/dizi için TMDB kimliği, oyun için Steam AppID’dir. Arama ve katalog yanıtları `category`, `source`, `external_id`, `title`, `release_date` ve `image_url` alanlarını döner. Oyun araması SteamSpy indeksi üzerinden yerelde yapılır; seçilen AppID’lerin künyesi ve fragmanı resmi `IStoreBrowseService` ile tek batch istekte alınır. Böylece Steam mağaza HTML/arama uçlarına istek atılmaz. Oyun fragmanı öncelikle YouTube Data API’den, yoksa Steam StoreBrowse’dan gelir. Film/dizi izleme sağlayıcıları için `WATCHMODE_API_KEY` varsa Watchmode, yoksa TMDB/JustWatch bölge verisi kullanılır; oyun kataloğu önce SteamSpy popüler listelerinden (2 hafta / tüm zamanlar; ccu/positive sırası), sonra CheapShark Steam fırsat sayfalarından alınır; oyun kapakları 460×215 Steam header görseliyle gösterilir; donanım/DLC başlıkları ve gelecek çıkışlı oyunlar elenir.
 
 ## Veri ve Sınırlamalar
 

@@ -111,41 +111,40 @@
 
 :root {
   --pi: 3.14159265;
-  /* Warm studio Light Mode palette — exact tonal mirror of Dark Mode */
-  --background: #ECECE9;
-  --foreground: #18181B;
-  --card: #F8F8F6;
-  --card-foreground: #18181B;
-  --sidebar: #F8F8F6;
-  --popover: #FCFCFA;
-  --popover-foreground: #18181B;
-  --primary: #18181B;
-  --primary-foreground: #F8F8F6;
-  --secondary: #EAEAE5;
-  --secondary-foreground: #27272A;
-  --muted: #EFEFEB;
-  --muted-foreground: #686870;
-  --inactive-foreground: #8E8E96;
-  --accent: #E2E2DC;
-  --accent-foreground: #18181B;
-  --destructive: oklch(0.55 0.18 22);
-  /* Subtle, refined hairline borders matching Dark Mode's softness */
-  --border: rgba(24, 24, 27, 0.09);
-  --input: rgba(24, 24, 27, 0.12);
-  --ring: rgba(24, 24, 27, 0.28);
-  --positive: oklch(0.52 0.13 155);
-  --mixed: oklch(0.58 0.13 80);
-  --negative: oklch(0.55 0.18 22);
+  /* Catppuccin Latte: a cool, readable light counterpart to the warm dark UI */
+  color-scheme: light;
+  --background: #eff1f5;
+  --foreground: #4c4f69;
+  --card: #ffffff;
+  --card-foreground: #4c4f69;
+  --sidebar: #e6e9ef;
+  --popover: #ffffff;
+  --popover-foreground: #4c4f69;
+  --primary: #1e66f5;
+  --primary-foreground: #ffffff;
+  --secondary: #e6e9ef;
+  --secondary-foreground: #4c4f69;
+  --muted: #e6e9ef;
+  --muted-foreground: #6c6f85;
+  --inactive-foreground: #7c7f93;
+  --accent: #ccd0da;
+  --accent-foreground: #4c4f69;
+  --destructive: #d20f39;
+  --border: rgba(76, 79, 105, 0.14);
+  --input: rgba(76, 79, 105, 0.18);
+  --ring: rgba(30, 102, 245, 0.42);
+  --positive: #2e7d32;
+  --mixed: #9a6700;
+  --negative: #c41236;
   --radius: 0.75rem;
-  /* Natural layered soft shadows */
   --shadow-soft:
-    0 1px 2px rgba(24, 24, 27, 0.05),
-    0 4px 10px rgba(24, 24, 27, 0.06),
-    0 12px 20px rgba(24, 24, 27, 0.05);
+    0 1px 2px rgba(76, 79, 105, 0.06),
+    0 4px 10px rgba(76, 79, 105, 0.08),
+    0 12px 20px rgba(76, 79, 105, 0.06);
   --shadow-popover:
-    0 1px 2px rgba(24, 24, 27, 0.06),
-    0 6px 14px rgba(24, 24, 27, 0.08),
-    0 16px 28px rgba(24, 24, 27, 0.08);
+    0 1px 2px rgba(76, 79, 105, 0.08),
+    0 6px 14px rgba(76, 79, 105, 0.1),
+    0 16px 28px rgba(76, 79, 105, 0.1);
 }
 
 .dark {
