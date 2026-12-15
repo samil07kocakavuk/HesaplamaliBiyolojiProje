@@ -238,10 +238,33 @@ export function FilterSidebar({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon
-                className="size-3.5 -translate-y-[0.5px]"
-                aria-hidden="true"
-              />
+              {active && item === "game" ? (
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-3.5 -translate-y-[0.5px]"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.687 6.531A3.5 3.5 0 0 0 5.5 19a3.5 3.5 0 0 0 2.75-1.337l1.2-1.52A1.5 1.5 0 0 1 10.63 15.5h2.74a1.5 1.5 0 0 1 1.18.643l1.2 1.52A3.5 3.5 0 0 0 18.5 19a3.5 3.5 0 0 0 3.485-3.879l-.687-6.531A4 4 0 0 0 17.32 5Z"
+                  />
+                  <path
+                    fill="var(--primary)"
+                    d="M7.5 8.5h1.5V10h1.5v1.5H9V13H7.5v-1.5H6V10h1.5V8.5Z"
+                  />
+                  <circle cx="15.25" cy="11.5" r="1" fill="var(--primary)" />
+                  <circle cx="17.5" cy="9.75" r="1" fill="var(--primary)" />
+                </svg>
+              ) : (
+                <Icon
+                  className={cn(
+                    "size-3.5 -translate-y-[0.5px]",
+                    active && "fill-current",
+                  )}
+                  stroke={active ? "var(--primary)" : "currentColor"}
+                  aria-hidden="true"
+                />
+              )}
               <span>{t.categories[item]}</span>
             </button>
           );
@@ -553,9 +576,6 @@ export function FilterSidebar({
           >
             {t.itemsPerLoad}
           </label>
-          <span className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground">
-            {pageSize}
-          </span>
         </div>
 
         <div className="px-0.5 pt-1">
