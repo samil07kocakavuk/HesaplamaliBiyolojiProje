@@ -2812,7 +2812,9 @@ async def preview_media(
                     params={**base_p},
                     headers=tmdb._headers(),
                 )
-                facts_req = tmdb.facts(category, item_id, region=reg)
+                facts_req = tmdb.facts(
+                    category, item_id, region=reg, language=language
+                )
 
                 resp, img_resp, prov_resp, facts = await asyncio.gather(
                     detail_req,
