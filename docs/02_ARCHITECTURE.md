@@ -10,17 +10,19 @@ graph LR
     API --> TRAKT[Trakt API]
     API --> STEAM[Steam Store / Web API]
     API --> YT[YouTube Data API]
+    API --> WM["Watchmode / HLTB (Opsiyonel)"]
+    API --> OAUTH["Google OAuth (Opsiyonel)"]
     API --> GEM[Gemini API]
     GEM --> SEARCH[Google Search grounding]
-    API --> DB[(PostgreSQL)]
+    API --> DB[(PostgreSQL / SQLite)]
 ```
 
 Akış:
 
-0. Ana sayfa açılışında frontend `GET /api/catalog?category=movie&offset=0&limit=30` çağırır. Kategori switch’i yeni bir ilk sayfa isteği başlatır; aşağı kaydırma aynı kategori için `offset` artırarak 30’ar kart getirir.
-1. Kullanıcı film, dizi veya oyun türünü seçip adı girer; frontend `GET /api/search?category=...` çağırır.
-2. Backend film/dizi için TMDB’den, oyun için Steam Store’dan medyayı çözer ve `media_items` içine yazar.
-3. `POST /api/analyses` çağrısında kategori + harici kimlik ile cache kontrol edilir.
+0. Ana sayfa açılışında frontend seçili kategori, dil ve bölge için `GET /api/shelves?category=movie&language=tr&region=TR` çağırır (oturum açılmışsa ek olarak `GET /api/profile/recommendations` ve dizi sekmesinde `GET /api/profile/episodes` yüklenir). Sol filtreler veya arama kullanıldığında sayfalı `GET /api/discover` (veya `GET /api/catalog`) akışı çalışır; raf yanıtları `cached_payloads` tablosunda TTL ile önbelleğe alınır.
+1. Kullanıcı arama kutusuna yazdığında `GET /api/suggest` ile anlık medya/kişi/stüdyo önerileri veya `GET /api/search` / `GET /api/discover` ile sonuç ızgarası getirilir. Kart seçildiğinde `GET /api/preview/{category}/{external_id}` çağrılarak fragman, yapım künyesi, oyuncu kadrosu ve varsa hazır önbellek analizi yüklenir.
+2. Kullanıcı analiz istediğinde `POST /api/analyses` çağrılır; backend film/dizi için TMDB’den, oyun için Steam Store’dan medyayı çözer ve `media_items` içine yazar.
+3. Kategori + harici kimlik + dil + model + prompt sürümü ile `analyses` önbelleği kontrol edilir (oturum açmış ve geçmiş kaydı açık kullanıcılar için `user_history` kaydı düşülür).
 4. Cache yoksa backend kategoriye göre kaynakları paralel toplar:
    - film: TMDB + Trakt + YouTube,
    - dizi: TMDB TV + Trakt show + YouTube,
@@ -95,9 +97,64 @@ erDiagram
         string vote
         timestamp created_at
     }
+
+    CACHED_PAYLOADS {
+        string cache_key PK
+        string category
+        jsonb payload_json
+        timestamp updated_at
+        timestamp expires_at
+    }
+
+    USERS ||--o{ USER_MEDIA_ENTRIES : saves
+    USERS ||--o{ USER_HISTORY : logs
+
+    USERS {
+        uuid id PK
+        string email UK
+        string display_name
+        string password_hash "nullable"
+        string google_sub UK "nullable"
+        text avatar_url
+        string avatar_color
+        string preferred_language
+        boolean history_enabled
+        int token_version
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    USER_MEDIA_ENTRIES {
+        uuid id PK
+        uuid user_id FK
+        string category "movie | series | game"
+        string source "tmdb | steam"
+        string external_id
+        string title
+        string release_date
+        text image_url
+        boolean is_favorite
+        string list_status "none | watchlist | completed"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    USER_HISTORY {
+        uuid id PK
+        uuid user_id FK
+        string event_type "search | analyze"
+        string category "movie | series | game"
+        string query_text
+        string source
+        string external_id
+        string title
+        string release_date
+        text image_url
+        timestamp created_at
+    }
 ```
 
-Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = completed` ve `expires_at > now()` olan kayıt cache hit sayılır. `media_items` üzerinde `(category, source, external_id)` unique index vardır; aynı sayısal TMDB kimliği bir filmde ve dizide, aynı sayısal ID bir Steam oyununda çakışmaz. Aynı analiz anahtarı için eşzamanlı isteklerde tek analiz çalıştırmak üzere `(media_item_id, language, prompt_version, model)` üzerinde unique index kullanılır. Eski film kayıtları migration sırasında `source = tmdb` ve `external_id = tmdb_id` ile doldurulur; `tmdb_id` yalnızca filmlerde dolu kalır.
+Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = completed` ve `expires_at > now()` olan kayıt cache hit sayılır. `media_items` üzerinde `(category, source, external_id)` unique index vardır; aynı sayısal TMDB kimliği bir filmde ve dizide, aynı sayısal ID bir Steam oyununda çakışmaz. Aynı analiz anahtarı için eşzamanlı isteklerde tek analiz çalıştırmak üzere `(media_item_id, language, prompt_version, model)` üzerinde unique index kullanılır. Keşif rafları `cached_payloads` tablosunda TTL bazlı saklanır. Kullanıcı kütüphanesinde `user_media_entries` üzerinde `(user_id, category, source, external_id)` unique kısıtı bulunur; böylece aynı içerik için favori bayrağı (`is_favorite`) ve liste durumu (`watchlist` / `completed`) tek satırda atomik olarak güncellenir. Eski film kayıtları migration sırasında `source = tmdb` ve `external_id = tmdb_id` ile doldurulur; `tmdb_id` yalnızca filmlerde dolu kalır.
 
 ## API Özeti
 
@@ -115,6 +172,19 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 | GET | `/api/analyses?limit=&offset=` | Son analizler | `200 [{id,title,sentiment,created_at}]` | `400` geçersiz limit |
 | POST | `/api/analysis-feedback` | Analize tek anonim oy | `200 {up,down}` | `400` geçersiz oy, `404` analiz yok |
 | GET | `/api/analysis-feedback/{analysis_id}` | Analiz oy sayıları | `200 {up,down}` | `404` analiz yok |
+| GET | `/api/auth/config` | Google OAuth aktiflik ve `client_id` bilgisi | `200 {google_enabled,google_client_id}` | — |
+| POST | `/api/auth/register` | E-posta ve şifre ile yeni kullanıcı kaydı | `201 {access_token,user}` | `409` e-posta kayıtlı, `422` doğrulama hatası |
+| POST | `/api/auth/login` | E-posta ve şifre ile oturum açma | `200 {access_token,user}` | `401` hatalı kimlik bilgisi |
+| POST | `/api/auth/google` | Google OAuth (`id_token` / `access_token`) ile giriş | `200 {access_token,user}` | `401` geçersiz Google token, `503` OAuth kapalı |
+| GET / PATCH | `/api/auth/me` | Aktif kullanıcı profilini okuma / güncelleme | `200 {id,email,display_name,...}` | `401` geçersiz/eksik JWT |
+| POST | `/api/auth/change-password` | Şifre değiştirme ve `token_version` yenileme | `200 {access_token,user}` | `400` mevcut şifre hatalı, `401` yetkisiz |
+| GET / PUT | `/api/profile/library` | Kütüphane listeleme (`favorites`/`watchlist`/`completed`) ve durum güncelleme | `200 [...]` / `200 {removed,entry}` | `401` yetkisiz |
+| DELETE | `/api/profile/library/{category}/{external_id}` | İçeriği kullanıcı kütüphanesinden kaldırma | `200 {removed}` | `401` yetkisiz |
+| GET / POST | `/api/profile/favorites` | Hızlı favori listeleme ve favoriye ekleme | `200 [...]` / `200 {entry}` | `401` yetkisiz |
+| DELETE | `/api/profile/favorites/{category}/{external_id}` | Favori işaretini kaldırma | `200 {removed}` | `401` yetkisiz |
+| GET / POST / DELETE | `/api/profile/history` | Arama ve analiz geçmişini listeleme, kaydetme veya temizleme (`/{entry_id}` ile tekil silme) | `200` | `401` yetkisiz |
+| GET | `/api/profile/episodes` | Favori dizilerde son çıkan ve yaklaşan yeni bölümler | `200 {recent_episodes,upcoming_episodes,unread_count}` | `401` yetkisiz |
+| GET | `/api/profile/recommendations` | Favori ve geçmişe dayalı kişiselleştirilmiş öneri rafları | `200 {shelves:[...]}` | `401` yetkisiz |
 | GET | `/api/admin/usage` | Günlük maliyet/usage | `200 {date,analyses,tokens,cost_usd_ticks}` | `401` admin token yok |
 
 `POST /api/analyses` isteği:
@@ -127,7 +197,7 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 }
 ```
 
-`external_id` film/dizi için TMDB ID’si, oyun için Steam AppID’sidir. Oyun yanıtındaki `verdict` değerleri `watch / maybe / skip` kalır; UI bunları `Oyna / Kararsız / Oynama` olarak etiketler. `/api/catalog` yanıtındaki her öğe aynı medya şemasını kullanır; kart tıklaması doğrudan `POST /api/analyses` çağırır.
+`external_id` film/dizi için TMDB ID’si, oyun için Steam AppID’sidir. Oyun yanıtındaki `verdict` değerleri `watch / maybe / skip` kalır; UI bunları `Oyna / Kararsız / Oynama` olarak etiketler. Keşif rafları ve katalog öğeleri aynı medya şemasını kullanır; kart seçimi önce `/api/preview/{category}/{external_id}` ile zengin önizlemeyi açar, kullanıcı analizi tetiklediğinde `POST /api/analyses` çağrılır.
 
 `result` şeması:
 
@@ -232,10 +302,10 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 
 ### ADR-05: Anonim analiz oylama
 
-- **Bağlam:** Kullanıcı hesabı MVP dışı; kaynak URL’leri gösterilmeden tek bir “Bu açıklama faydalı mı?” geri bildirimi toplanmak isteniyor.
-- **Değerlendirilen seçenekler:** Kullanıcı hesabı + oy geçmişi; tamamen local oy; anonim ziyaretçi kimliği + PostgreSQL.
-- **Karar:** Frontend `localStorage` içinde UUID üretir; backend `(analysis_id, visitor_id)` üzerinde unique oy tutar. Aynı ziyaretçi oyunu değiştirebilir.
-- **Gerekçe/Sonuç:** Auth ve KVKK yükü olmadan çalışır; oylar cihaz bazlıdır, güçlü kimlik doğrulama değildir. Kaynak bazlı oy kaldırıldı; kaynak URL’leri UI’da gösterilmiyor.
+- **Bağlam:** Misafir ziyaretçilerin giriş zorunluluğu olmadan siteyi kullanabilmesi gerekiyor; kaynak URL’leri gösterilmeden tek bir “Bu açıklama faydalı mı?” geri bildirimi toplanmak isteniyor.
+- **Değerlendirilen seçenekler:** Zorunlu kullanıcı hesabı + oy geçmişi; tamamen local oy; anonim ziyaretçi kimliği + PostgreSQL.
+- **Karar:** Analiz oylaması kullanıcı hesabından bağımsız tutulur; frontend `localStorage` içinde UUID üretir ve backend `(analysis_id, visitor_id)` üzerinde unique oy saklar. Aynı ziyaretçi oyunu değiştirebilir.
+- **Gerekçe/Sonuç:** Misafir kullanıcılar kayıt olmadan oy verebilir; oylar cihaz bazlıdır, güçlü kimlik doğrulama değildir. Kaynak bazlı oy kaldırıldı; kaynak URL’leri UI’da gösterilmiyor.
 
 ### ADR-06: Yüzdelerin backend’de hesaplanması
 
@@ -280,3 +350,11 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 - **Değerlendirilen seçenekler:** Yalnızca metin öneri; önerileri TMDB/Steam aramasıyla çözme; yalnızca TMDB recommendations kullanma.
 - **Karar:** Film/dizi önerileri önce TMDB aramasıyla, eksikse TMDB recommendations ile; oyun önerileri Steam araması + AppDetails doğrulamasıyla `similar_media` kayıtlarına çözülür. Sonuç `analyses.result_json` içinde cache’lenir.
 - **Gerekçe/Sonuç:** Kullanıcı öneri kartına tıklayıp aynı analiz akışını başlatabilir. Ek arama istekleri analiz süresini 1-3 sn artırır; çözülemeyen başlıklar sessizce atlanır. Öneriler modelin genel bilgisine dayanır ve tıklanabilir kart olması kaynak iddiası taşımaz.
+
+
+### ADR-12: Opsiyonel JWT + Google OAuth kullanıcı hesabı ve kişisel kütüphane
+
+- **Bağlam:** Kullanıcılar beğendikleri yapımları *Favoriler*, *Sonra İzle/Oyna* ve *Tamamlananlar* listelerinde saklamak, takip ettikleri dizilerin yeni bölümlerini görmek ve geçmişlerine göre kişisel öneri rafları almak istiyor; ancak ana keşif ve analiz akışı misafir ziyaretçilere açık kalmalı.
+- **Değerlendirilen seçenekler:** Zorunlu üyelik duvarı; yalnızca tarayıcı `localStorage` listeleri; misafir erişimini koruyan opsiyonel HMAC-SHA256 JWT (`token_version` destekli) + PBKDF2 şifre özeti ve Google OAuth doğrulaması.
+- **Karar:** Tüm keşif, önizleme, analiz ve faydalılık oylaması uçları anonim erişime açık bırakılır (`get_optional_user`); `/api/auth/*` ve `/api/profile/*` uçları ile opsiyonel hesap, `user_media_entries` ve isteğe bağlı kapatılabilen `user_history` tabloları eklenir. Şifre değişiminde `users.token_version` artırılarak eski JWT’ler geçersiz kılınır.
+- **Gerekçe/Sonuç:** İlk kez gelen ziyaretçi kayıt engeline takılmazken, hesap açan kullanıcı cihazlar arası senkron kütüphane, dizi bölüm takibi ve kişiselleştirilmiş öneri rafları kazanır. Harici auth servisi bağımlılığı yoktur; `GOOGLE_CLIENT_ID` tanımlandığında Google ile tek tık giriş otomatik aktifleşir.
