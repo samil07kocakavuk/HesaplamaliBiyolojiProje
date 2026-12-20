@@ -146,6 +146,13 @@
 - **Düzeltme:** Web araştırması `GEMINI_WEB_SEARCH_ENABLED` arkasına alındı; varsayılan kapalı. Grounding citation’ları dışındaki URL’ler kabul edilmiyor; 429 analizi durdurmuyor, yalnızca veri kalitesi sınırlamasına ekleniyor.
 - **Doğrulama:** 34 test geçti; gerçek API çağrısı 429 verdi, analiz akışı mevcut kaynaklarla devam etti.
 
+### 11. Sabit Türkçe yaş fallback’i ve kesilen Gemini JSON yanıtları
+
+- **YZ hatası:** TMDB yaş descriptor’ı bulunmayan yapımlarda üretilen ihtiyatlı yaş açıklaması tüm dillerde Türkçe sabit metin döndürüyordu ve analiz uç noktası seçili ülkeyi (`region`) sabit `TR` varsayıyordu. Ayrıca uzun yorum havuzlarında Gemini zaman zaman kesilmiş/bozuk JSON döndürdüğünde analiz ilk denemede hata veriyordu.
+- **İnsan incelemesi:** Çok dilli arayüz ve ülke seçiciyle yapılan denemelerde İngilizce analizde Türkçe yaş açıklaması ve bölge uyumsuzluğu fark edildi; ayrıca bozuk JSON durumunun tek seferlik yeniden denemeyle kurtarılabileceği belirlendi.
+- **Düzeltme:** Yaş fallback açıklamaları desteklenen dillere yerelleştirildi, aktif bölge (`region`) frontend’den `POST /api/analyses` ve TMDB künye sorgularına geçirildi; `analysis.summarize` katmanına bozuk JSON için otomatik retry eklendi. Ayrıca alt bilgi KVKK/gizlilik metinleri opsiyonel kullanıcı hesabıyla uyumlu hale getirildi.
+- **Doğrulama:** Yeni birim/adapter testleri (`test_summarize_retries_and_recovers_from_invalid_json`, `test_tmdb_facts_respects_selected_region_and_localized_age_fallback`) eklendi; toplam backend test sayısı 64’e çıktı.
+
 
 ### 2026-11-30 — Zevk eşleşmesi ve izleme sonrası detaylar
 
@@ -184,3 +191,13 @@
 - **AI çıktısı:** `MediaFacts` modeli, TMDB release_dates/content_ratings/watch providers entegrasyonu, Steam PEGI/ESRB ve içerik descriptor’ları, HowLongToBeat ana/yan/%100 süreleri, sonuç üstünde künye paneli.
 - **İnsan incelemesi:** Yaş nedenleri TMDB descriptor’larından; yoksa yaş derecesine göre ihtiyatlı bir açıklama üretiliyor. HLTB resmi API değildir ve bazı sorgularda yavaş/erişilemez; timeout ve boş alan fallback’i var.
 - **Sonuç:** 42 backend testi; Dune için 13+, Violence/Threat, 167 dk, TR platformları; Breaking Bad için 18+, 5 sezon/62 bölüm, Netflix; oyunlarda HLTB süreleri.
+
+
+### 2026-12-14 / 2026-12-18 — Keşif rafları, zengin önizleme ve opsiyonel kullanıcı profili
+
+- **Araç:** Kodlama asistanı.
+- **Amaç:** Misafir erişimini hiç kısıtlamadan bölgesel keşif rafları (`/api/shelves`), filtreli keşif (`/api/discover`), fragman/kadro/künye içeren zengin önizleme (`/api/preview`) ve opsiyonel kullanıcı hesabı (`/auth`, `/profile`) eklemek.
+- **Prompt özeti:** “Misafir kullanıcılar giriş zorunluluğu olmadan tüm keşif ve analizleri kullanabilsin; kayıt/giriş (e-posta/şifre + `GOOGLE_CLIENT_ID` varsa Google OAuth) yapan kullanıcılar favori, sonra izle/oyna, tamamlananlar listelerini, kapatılabilir geçmişi, favori dizilerde yeni bölüm bildirimlerini ve kişisel öneri raflarını yönetebilsin.”
+- **AI çıktısı:** `users`, `user_media_entries`, `user_history` ve `cached_payloads` tabloları; `token_version` destekli HMAC-SHA256 JWT + PBKDF2 kimlik doğrulaması; `/api/auth/*`, `/api/profile/*` ve bölgesel Watchmode/TMDB keşif uçları; `/auth` ve `/profile` Next.js sayfaları; misafir → kayıt → bekleyen favoriyi otomatik kaydetme akışı ve Playwright E2E testi.
+- **İnsan incelemesi:** Şifre değişiminde eski oturumların düşmesi için `token_version` kontrolü, auth uçlarına ayrı rate limit ve KVKK/gizlilik bildirimlerinin opsiyonel hesap verileriyle uyumu doğrulandı.
+- **Sonuç:** 64 backend testi ve 4 Playwright E2E testiyle tüm misafir ve kayıtlı kullanıcı akışları koruma altına alındı.
