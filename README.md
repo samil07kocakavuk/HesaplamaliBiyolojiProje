@@ -6,10 +6,10 @@ Film, dizi ve oyunlar hakkındaki gerçek izleyici/oyuncu yorumlarını TMDB, Tr
 
 MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca puan değil, **insanların neyi neden sevdiğini veya eleştirdiğini** gösterir. Yorumlar resmi veya genel erişime açık API’lerden alınır; Gemini yalnızca temizlenmiş yorumları özetler. Modelin uydurduğu kaynak URL’leri kabul edilmez.
 
-- Kategori switch’li büyük katalog: yayınlanmış film/dizi/oyunlar, posterli grid; her kaydırmada sunucudan 30 yeni kart
-- Film ve dizi arama (TMDB), oyun ve geliştirici/yayıncı arama (SteamSpy + Steam StoreBrowse) — görselli sonuç ızgarası
+- Kategori switch’li keşif rafları, sol filtreli keşif ve büyük katalog: yayınlanmış film/dizi/oyunlar, posterli grid; sayfalamayla sunucudan 30’ar yeni kart
+- Film, dizi ve kişi arama (TMDB), oyun ve geliştirici/yayıncı arama (SteamSpy + Steam StoreBrowse) — anlık öneriler ve görselli sonuç ızgarası
 - Oyun fragmanları: YouTube Data API; yoksa Steam StoreBrowse fragmanı
-- Katalog veya arama kartına tıkla → yorum analizini otomatik başlat
+- Karta tıkla → fragman, yapım künyesi ve kadrolu zengin önizleme paneli + AI yorum analizine geçiş
 - Film/dizi için TMDB review’ları, Trakt yorumları ve YouTube yorumları
 - Oyun için Steam kullanıcı incelemeleri ve YouTube yorumları
 - **Opsiyonel Gemini web araştırması:** Google Search grounding ile ek kaynak/görüş havuzu (varsayılan kapalı; Google Search kotası gerekir)
@@ -25,8 +25,8 @@ MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca p
 - Analiz başına tek “Faydalı / Faydalı değil” geri bildirimi
 - **Kişisel profil ve kullanıcı hesabı (`/auth`, `/profile`):** misafir giriş zorunluluğu olmadan doğrudan gezinme; favoriye ekleme veya üst bardan giriş/kayıt (e-posta/şifre + Google OAuth); *Favorilerim*, *Sonra İzle/Oyna* ve *Tamamlananlar* listeleri; *Takip Edilen Dizilerde Yeni Bölümler* bildirimleri; favori ve son aramalara göre kişiselleştirilmiş öneri rafları
 - Belirgin, büyük arama kutusu; AI çalışırken animasyonlu yükleme durumu
-- Türkçe/İngilizce analiz
-- 24 saatlik PostgreSQL cache
+- Çok dilli arayüz ve analiz (`tr`, `en`, `zh`, `hi`, `es`, `ar`) + ülke/bölge seçici ve açık/koyu tema
+- 24 saatlik PostgreSQL analiz cache’i ve keşif rafları için TTL payload cache’i (`cached_payloads`)
 - `/health`, rate limit ve günlük bütçe kontrolü
 
 Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [Demo planı](docs/05_DEMO_SCRIPT.md), [Deploy planı](docs/06_DEPLOY.md), [Reddit notu](docs/09_REDDIT.md), [Kota tablosu](docs/11_QUOTAS.md), [HF Spaces deploy](docs/12_HF_SPACES.md), [Kalan işler / roadmap](docs/13_ROADMAP.md), [Uyumluluk denetimi](docs/15_COMPLIANCE_AUDIT.md).
@@ -157,8 +157,12 @@ cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 
 | Method | Endpoint | Amaç |
 |---|---|---|
-| GET | `/health` | Servis durumu |
-| GET | `/api/catalog?category=movie\|series\|game&offset=0&limit=30` | Sayfalı katalog |
+| GET | `/health` | Servis ve veritabanı durumu |
+| GET | `/api/catalog?category=movie\|series\|game&offset=0&limit=30` | Sayfalı popüler katalog |
+| GET | `/api/shelves?category=movie\|series\|game&language=tr&region=TR` | Bölgesel ve dile duyarlı ana sayfa rafları |
+| GET | `/api/suggest?category=movie\|series\|game&q=` | Anlık medya, kişi ve stüdyo arama önerileri |
+| GET | `/api/discover?category=movie\|series\|game&...` | Tür, yıl, puan, ödül ve platform filtreli sayfalı keşif |
+| GET | `/api/preview/{category}/{external_id}` | Analiz öncesi zengin önizleme (fragman, künye, kadro, hazır cache) |
 | GET | `/api/search?category=movie\|series\|game&q=&year=` | Görselli kategoriye göre arama |
 | POST | `/api/analyses` | Seçilen film/dizi/oyun analizi |
 | GET | `/api/analyses/{id}` | Analiz sonucu |
@@ -171,11 +175,12 @@ cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 | POST | `/api/auth/google` | Google OAuth (`id_token` / `access_token`) ile giriş |
 | GET / PATCH | `/api/auth/me` | Aktif kullanıcı profili görüntüleme ve güncelleme |
 | POST | `/api/auth/change-password` | Şifre güncelleme ve oturum yenileme |
-| GET / PUT / DELETE | `/api/profile/library` | Favori, *Sonra İzle/Oyna* ve *Tamamlandı* listesi yönetimi |
-| GET / POST / DELETE | `/api/profile/favorites` | Hızlı favori ekleme, çıkarma ve listeleme |
-| GET / POST / DELETE | `/api/profile/history` | Arama ve analiz geçmişi listeleme / silme |
+| GET / PUT / DELETE | `/api/profile/library` | Favori, *Sonra İzle/Oyna* ve *Tamamlandı* listesi yönetimi (`/{category}/{external_id}` ile silme) |
+| GET / POST / DELETE | `/api/profile/favorites` | Hızlı favori ekleme, çıkarma (`/{category}/{external_id}`) ve listeleme |
+| GET / POST / DELETE | `/api/profile/history` | Arama ve analiz geçmişi listeleme, kaydetme ve silme (`/{entry_id}` ile tekil silme) |
 | GET | `/api/profile/episodes` | Favori dizilerde son çıkan ve yaklaşan yeni bölümler + bildirim sayacı |
 | GET | `/api/profile/recommendations` | Favori ve son aramalara göre kişiselleştirilmiş öneri rafları |
+| GET | `/api/admin/usage` | Günlük analiz, token ve maliyet özeti (admin token ile) |
 
 Analiz isteği:
 
@@ -183,7 +188,8 @@ Analiz isteği:
 {
   "category": "game",
   "external_id": "1245620",
-  "language": "tr"
+  "language": "tr",
+  "region": "TR"
 }
 ```
 

@@ -1,20 +1,18 @@
 # MediaPulse — Kalan İşler ve Devam Planı
 
-Son güncelleme: 2026-12-12
+Son güncelleme: 2026-12-20
 
 ## Mevcut Durum
 
-- Son commit: `3ecd9fd fix: bound catalog and discovery page loops`
-- `main` = `origin/main`; çalışma ağacı temiz.
-- Son CI: ✅ `https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/48959666880`
-- Backend: **43 test geçiyor**, Ruff temiz.
-- Frontend: TypeScript/Next build başarılı; **2 Playwright E2E** geçiyor.
+- Aktif geliştirme dalı: `testing-and-reorganization` (son commit: `2384957 feat(ui): pass active region to analysis requests and close preview with Escape`); teslim/deploy öncesi `main` dalına birleştirilecek.
+- Backend: **64 test** (`tests/backend`), Ruff temiz.
+- Frontend: TypeScript/Next build başarılı; **4 Playwright E2E** testi geçiyor.
 - SonarCloud Quality Gate: **OK**.
-- Yerel Docker stack çalışıyor: `http://localhost:3000`, `http://localhost:8000/health`.
-- Özellikler: yeni sidebar/raflar/bento UI, film/dizi/oyun keşfi, katalog, önizleme, analiz, tek geri bildirim, künye/HLTB.
-- Kaynak URL’leri UI’da gösterilmiyor.
-- Web araştırması mevcut anahtarda 429 nedeniyle kapalı; Reddit erişimi yok.
-- **Eksik P0:** canlı deploy, gerçek `SUBMISSION.json` URL’leri, demo videosu ve teslim paketi.
+- Yerel Docker stack: `http://localhost:3000`, `http://localhost:8000/health`.
+- Tamamlanan özellikler: sidebar/raflar/bento UI, film/dizi/oyun filtreli keşif ve katalog, zengin önizleme (fragman, kadro, künye, HLTB), `cached_payloads` raf önbelleği, yasal bölgesel Watchmode + TMDB izleme sağlayıcıları, AI yorum analizi (bozuk JSON yanıtlarında otomatik retry ile), tek geri bildirim oyu, opsiyonel kullanıcı hesabı (`/auth` — e-posta/şifre + Google OAuth) ve kişisel profil (`/profile` — favoriler, izleme/oynama listeleri, geçmiş, dizi yeni bölüm takibi, kişisel öneri rafları).
+- Kaynak URL’leri UI’da gösterilmiyor; doğrulama backend’de yapılıyor.
+- Web araştırması mevcut anahtarda 429 nedeniyle varsayılan kapalı; Reddit erişimi yok.
+- **Eksik P0:** `main` merge + güncel CI koşusu, canlı deploy, gerçek `SUBMISSION.json` URL/ekip alanları, demo videosu ve teslim paketi.
 
 ## P0 — Teslimden Önce
 
@@ -68,9 +66,8 @@ Kabul: Aynı katalog sayfası/aynı oyun ikinci kez istendiğinde harici çağr�
 ## P2 — Veri ve Ürün Kalitesi
 
 - [ ] Yaş derecesinin hangi ülkeden geldiğini göster (`TR`, `US`, `DE` vb.).
-- [ ] Yaş nedeni descriptor’ı yoksa üretilen fallback açıklamayı “genel” olarak işaretle.
-- [ ] İngilizce analizde Türkçe kalan yaş fallback metnini yerelleştir.
-- [ ] İzleme platformu sonucu TR’de yoksa US fallback kullanıldığını belirt.
+- [x] Fallback yaş açıklamasını seçili dile yerelleştir ve seçili TMDB izleme bölgesini analiz/künye akışına geçir.
+- [ ] İzleme platformu sonucu seçili bölgede yoksa US fallback kullanıldığını açıkça belirt.
 - [ ] Popüler oyun listelerinde çıkış yılı boşsa gösterimini düzelt.
 - [ ] Katalog ilk 180 oyun sonrası CheapShark indirim listesine düşüyor; kapsamı kullanıcıya açıkça söyle veya alternatif popüler kaynak ekle.
 - [ ] Film/dizi arama sonuçlarında analiz öncesi temel künye gösterilsin mi değerlendir.
@@ -78,12 +75,12 @@ Kabul: Aynı katalog sayfası/aynı oyun ikinci kez istendiğinde harici çağr�
 - [ ] Eski `source_feedback` tablosu artık kodda yok; üretim DB’sinde orphan tablo temizliği planla.
 - [ ] Film/dizi yaş nedenleri için daha güvenilir bir kaynak (ör. lisanslı/region descriptor API) araştır.
 
-## P3 — Opsiyonel / Bilinçli Ertelenen
+## P3 — Opsiyonel / Kapsam Dışı
 
 - [ ] Google Search grounding kotası/billing açılırsa `GEMINI_WEB_SEARCH_ENABLED=true` ile web görüşlerini etkinleştir.
 - [ ] Reddit için lisanslı veri sağlayıcısı veya resmi anlaşma olmadan entegrasyon yapma.
-- [ ] Konsol mağazaları (PlayStation/Xbox/Nintendo), Epic Games Store.
-- [ ] Kullanıcı hesabı, kişiselleştirilmiş öneriler, sosyal özellikler.
+- Konsol mağazaları (PlayStation/Xbox/Nintendo) ve Epic Games Store (kapsam dışı).
+- Kullanıcılar arası sosyal ağ özellikleri ve ödeme sistemi (kapsam dışı; bireysel opsiyonel kullanıcı hesabı, kütüphane, bölüm takibi ve kişisel öneriler tamamlandı).
 
 ## Bilinen Riskler
 
