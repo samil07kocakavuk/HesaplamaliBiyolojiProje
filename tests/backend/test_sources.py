@@ -644,3 +644,48 @@ async def test_steam_facts_include_age_reasons_and_steam() -> None:
     assert "Violence" in facts.age_reasons
     assert "In-Game Purchases" in facts.age_reasons
     assert facts.streaming_services == ["Steam"]
+
+
+@pytest.mark.asyncio
+async def test_tmdb_facts_respects_selected_region_and_localized_age_fallback() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/3/movie/155":
+            return httpx.Response(
+                200,
+                json={"genres": [{"name": "Action"}], "runtime": 152},
+            )
+        if request.url.path == "/3/movie/155/release_dates":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "iso_3166_1": "TR",
+                            "release_dates": [{"certification": "13+", "descriptors": []}],
+                        },
+                        {
+                            "iso_3166_1": "DE",
+                            "release_dates": [{"certification": "16", "descriptors": []}],
+                        },
+                    ]
+                },
+            )
+        if request.url.path == "/3/movie/155/watch/providers":
+            return httpx.Response(
+                200,
+                json={
+                    "results": {
+                        "TR": {"flatrate": [{"provider_name": "BluTV"}]},
+                        "DE": {"flatrate": [{"provider_name": "WOW"}]},
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    async with make_http(handler) as http:
+        client = TMDBClient(http, Settings(tmdb_read_token="test"))
+        facts = await client.facts("movie", 155, region="DE", language="en")
+
+    assert facts.age_rating == "16+"
+    assert facts.streaming_services == ["WOW"]
+    assert facts.age_reasons == ["May contain violence, fear, or mature themes."]

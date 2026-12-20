@@ -5,9 +5,9 @@
 - **Birim testleri:** Metin temizleme, yorum dedupe, Pydantic analiz şeması, kategoriye duyarlı karar gerekçesi, Steam platform doğrulaması, cache anahtarı/TTL.
 - **Adapter testleri:** TMDB film ve dizi arama/review/popular; Trakt film ve show yorumları; kategoriye duyarlı YouTube sorgusu; SteamSpy başlık + geliştirici/yayıncı araması, resmi StoreBrowse detay/fragman, featured katalog ve `GetAppReviews` yorumları; Gemini grounded web araştırması. Tümü `httpx.MockTransport` ile taklit edildi; testlerde gerçek ağ çağrısı yapılmaz.
 - **Veritabanı testleri:** SQLite in-memory üzerinde film/dizi/oyun kimliklerinin ayrışması, cache round-trip ve TTL. Ayrıca eski PostgreSQL şemasından yeni şemaya idempotent migration ayrı bir veritabanında çalıştırıldı.
-- **API entegrasyon testleri:** FastAPI uygulaması SQLite ve mock’lu dış API’lerle çalıştırıldı. Film akışı; ayrıca katalog, dizi + oyun arama, oyun önizlemesi (fragman, PEGI, geliştirici/yayıncı, HLTB), analiz, oyun kaynakları ve cache hit doğrulandı.
+- **API entegrasyon testleri:** FastAPI uygulaması SQLite ve mock’lu dış API’lerle çalıştırıldı. Film akışı; ayrıca katalog, keşif rafları (`/api/shelves`), filtreli keşif (`/api/discover`), kişi/stüdyo önerileri (`/api/suggest`), dizi + oyun arama, oyun önizlemesi (fragman, PEGI, geliştirici/yayıncı, HLTB), analiz, oyun kaynakları, cache hit, opsiyonel JWT/Google OAuth kullanıcı hesabı (`/api/auth/*`), kişisel kütüphane/geçmiş (`/api/profile/*`), dizi yeni bölüm takibi ve kişisel öneri rafları doğrulandı.
 - **Lint/typecheck:** Ruff (`E`, `F`, `I`); frontend `tsc --noEmit`.
-- **Frontend E2E:** Playwright/Chromium; sayfalı katalog, kategori switch, tek analiz oyu ve kaynak gizleme akışı mock API ile doğrulanır.
+- **Frontend E2E:** Playwright/Chromium; keşif rafları, zengin önizleme ve sıfır kaynak URL sızıntısı, oyun/tema/ülke seçici, geçici `503` hatasında otomatik yeniden deneme ve misafir gezintisinden `/auth` kayıt → `/profile` kütüphane/bölüm takibi/öneri panosuna geçiş akışı mock API ile doğrulanır.
 - **Gerçek API smoke:** TMDB TV, Trakt show, Steam Store/Web API, YouTube ve Gemini gerçek anahtarlarla çalıştırıldı. CI’da ücretli dış API çağrısı yapılmaz.
 - **UI smoke:** Playwright/Chromium ile kategori switch kataloğu, 30→60 sayfalama, posterli arama, karttan otomatik analiz, tek analiz oyu, kaynak metni olmaması ve kategoriye özel karar etiketleri doğrulandı. E2E testleri API’yi route mock ile çalıştırır; gerçek dış API çağrısı yapmaz.
 
@@ -27,13 +27,13 @@ Gerçek API smoke (anahtarlar `.env` içinde doluysa):
 
 ## Test Sonuçları
 
-Son çalıştırma (2026-12-14):
+Son çalıştırma (2026-12-18):
 
-- `pytest tests/backend -q` → **62 passed**, 1 Starlette deprecation warning
+- `pytest tests/backend -q` → **64 passed**, 1 Starlette deprecation warning
 - `ruff check src/backend tests scripts` → **All checks passed**
 - `npx tsc --noEmit` → **başarılı**
-- `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
-- `npm run test:e2e` → **4 passed** (Playwright/Chromium; yeni sidebar/raflar, önizleme, tema ve ülke seçici)
+- `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/`, `/auth`, `/profile` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
+- `npm run test:e2e` → **4 passed** (Playwright/Chromium; keşif rafları/önizleme, oyun/tema/ülke seçici, 503 otomatik retry ve misafir → `/auth` → `/profile` tam kullanıcı yolculuğu)
 - SonarCloud Quality Gate → **OK**; reliability/security/maintainability **1**, duplication **%0.6**, yeni bug/vulnerability **0**
 - PostgreSQL migration testi → eski `media_items` şemasındaki film kaydı korundu; `source`, `external_id`, nullable `tmdb_id` ve `(category, source, external_id)` unique index oluştu; aynı sayısal ID ile dizi kaydı eklendi
 - Gerçek kaynak smoke → TMDB TV “Breaking Bad” 8 review, Trakt show 30 yorum, Steam “ELDEN RING” 30 yorum; Steam detay yılı 2022
@@ -51,6 +51,9 @@ Son çalıştırma (2026-12-14):
 - Haftalık raf → gelecek çıkışlı filmler 30 günlük pencere + `primary_release_date.lte` ile elendi; puan/vote eşiği ve klasik film kesimi uygulandı
 - Sağlayıcı bağlantısı → BluTV artık Max’e değil BluTV’ye gidiyor; bilinmeyen sağlayıcılarda Google yerine TMDB bölge bağlantısı kullanılıyor
 - Watchmode → TMDB ID eşlemesi ve TR/US kaynak ayrımı mock API testiyle doğrulandı
+- Bölgesel künye ve yaş yerelleştirmesi → seçili ülke (`region`) analiz/künye isteklerine taşındı; TMDB watch provider’ları seçili bölgeye göre filtrelendi ve yaş derecesi fallback açıklamaları seçili dile yerelleştirildi
+- Gemini bozuk JSON kurtarma → ilk yanıtta bozuk JSON döndüğünde otomatik retry ile geçerli analiz şemasına kurtarma doğrulandı
+- Opsiyonel kullanıcı hesabı ve kişisel profil → kayıt, giriş, Google OAuth hesap bağlama, profil/şifre yenileme (`token_version`), auth rate limit, favori/izleme-oynama/tamamlanan listeleri, gizlilik kontrollü geçmiş, dizi bölüm takibi ve kişisel öneri rafları hem API hem Playwright E2E testleriyle doğrulandı
 - Profil kütüphanesi → oyun kapakları 2:3 ortak kart çerçevesinde `object-contain` ile hizalandı
 - Yayın filtresi → TMDB 2999 tarihli film ve Steam `coming_soon` oyunu katalog/arama sonucundan çıkarıldı
 - Gerçek dizi analizi (Breaking Bad) → **58/58 yorum etiketlendi**, 9 kaynak (3 TMDB + 3 Trakt + 3 YouTube), **11.8 sn**, olumlu karar
@@ -116,6 +119,14 @@ Kapsanan davranışlar:
 42. Gemini’nin alternatif `description/url` alanlarının rewatch detaylarına normalize edilmesi; şema hatasının analizi düşürmemesi.
 43. TMDB künyesi: tür, yaş derecesi/nedenleri, süre, sezon/bölüm, izleme platformları.
 44. Steam künyesi: tür, PEGI/ESRB yaş derecesi, içerik nedenleri ve platform.
+45. Keşif rafları, kişi/stüdyo önerileri, ödül filtreleri, anahtar kelime çeviri önbelleği (`cached_payloads`) ve zengin önizleme (`/api/shelves`, `/api/suggest`, `/api/discover`, `/api/preview`).
+46. Watchmode yasal bölgesel izleme sağlayıcıları ve API anahtarı yokken güvenli fallback.
+47. Opsiyonel kullanıcı kimlik doğrulaması: e-posta/şifre kayıt-giriş, Google OAuth hesap oluşturma/eşleme, profil güncelleme, şifre değişiminde `token_version` rotasyonu ve auth rate limit.
+48. Kişisel kütüphane ve geçmiş: misafir erişimini bozmadan `/api/profile/library`, `/api/profile/favorites` ve kapatılabilir/silinebilir `/api/profile/history` yönetimi.
+49. Kişiselleştirme: favori dizilerde yeni/yaklaşan bölüm bildirimleri (`/api/profile/episodes`) ve kütüphane/geçmiş tabanlı öneri rafları (`/api/profile/recommendations`).
+50. Bozuk Gemini JSON çıktısında otomatik yeniden denemeyle kurtarma.
+51. Seçili bölgeye (`region`) duyarlı TMDB izleme sağlayıcıları ve seçili dile göre yerelleştirilmiş yaş derecesi fallback metinleri.
+52. Misafir gezintisi → favori tıklamasında `/auth` yönlendirmesi → kayıt sonrası bekleyen favorinin otomatik kaydı ve `/profile` panosu E2E akışı.
 
 ## Bilinen Kısıtlar
 

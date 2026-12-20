@@ -51,7 +51,10 @@ Secrets:
 | `YOUTUBE_API_KEY` | YouTube API key |
 | `GEMINI_API_KEY` | Gemini API key |
 | `ADMIN_TOKEN` | rastgele uzun string |
+| `AUTH_SECRET_KEY` | üretim JWT oturumları için rastgele uzun güçlü string |
 | `CORS_ORIGINS` | `http://localhost:3000` (Vercel URL'si sonra eklenir) |
+| `GOOGLE_CLIENT_ID` | *(opsiyonel)* Google OAuth 2.0 Client ID |
+| `WATCHMODE_API_KEY` | *(opsiyonel)* Watchmode API key |
 
 Variables:
 
@@ -59,6 +62,8 @@ Variables:
 |---|---|
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
 | `GEMINI_FALLBACK_MODELS` | `gemini-3.1-flash-lite` |
+| `GEMINI_WEB_SEARCH_ENABLED` | `false` |
+| `HLTB_ENABLED` | `true` |
 
 ## 4. Space URL ve health
 
@@ -78,7 +83,7 @@ curl -i https://<kullanici>-mediapulse-api.hf.space/health
 
 ## 5. Vercel frontend
 
-Vercel → root `src/frontend` → `NEXT_PUBLIC_API_URL=https://<kullanici>-mediapulse-api.hf.space` → deploy.
+Vercel → root `src/frontend` → `NEXT_PUBLIC_API_URL=https://<kullanici>-mediapulse-api.hf.space` (ve Google ile giriş açılacaksa opsiyonel `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) → deploy.
 
 Sonra HF Space `CORS_ORIGINS` değerine Vercel URL'sini ekle:
 

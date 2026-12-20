@@ -610,6 +610,7 @@ export default function HomePage() {
             category: target.category,
             external_id: target.external_id,
             language,
+            region,
           }),
         },
         { attempts: 2, baseDelayMs: 700 },
@@ -825,6 +826,35 @@ export default function HomePage() {
     setError(null);
     setShowSpoilers(false);
   }
+
+  useEffect(() => {
+    if (!selected) return;
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[aria-modal="true"], [role="dialog"]')) {
+        return;
+      }
+      if (isExpanded) {
+        setIsExpanded(false);
+      } else {
+        closePreview();
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, isExpanded]);
 
   async function loadAnalysisFeedback(analysisId: string) {
     try {

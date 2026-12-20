@@ -186,9 +186,11 @@ class TMDBClient:
         category: CatalogueCategory,
         external_id: int,
         region: str = "TR",
+        language: str = "tr",
     ) -> MediaFacts:
         if category not in {"movie", "series"}:
             raise TMDBError(f"TMDB bu kategoriyi desteklemiyor: {category}")
+        reg = (region or "TR").strip().upper() or "TR"
         params: dict[str, Any] = {"language": "en-US"}
         params.update(self._params())
         endpoint = "tv" if category == "series" else "movie"
@@ -205,7 +207,7 @@ class TMDBClient:
             self.http.get(rating_url, params=params, headers=self._headers()),
             self.http.get(
                 providers_url,
-                params={**self._params(), "watch_region": region.upper()},
+                params={**self._params(), "watch_region": reg},
                 headers=self._headers(),
             ),
             return_exceptions=True,
@@ -235,12 +237,12 @@ class TMDBClient:
 
         age_rating = ""
         age_reasons: list[str] = []
+        preferred = list(dict.fromkeys([reg, "TR", "US", "GB", "DE"]))
         if not isinstance(rating_response, Exception):
             rating_response.raise_for_status()
             rating_payload = rating_response.json()
             if category == "series":
                 rows = rating_payload.get("results", [])
-                preferred = ["TR", "US", "GB", "DE"]
                 selected = min(
                     rows,
                     key=lambda row: preferred.index(row.get("iso_3166_1"))
@@ -256,7 +258,6 @@ class TMDBClient:
                             age_reasons.append(str(descriptor))
             else:
                 rows = rating_payload.get("results", [])
-                preferred = ["TR", "US", "GB", "DE"]
                 chosen = None
                 for country in preferred:
                     for row in rows:
@@ -282,9 +283,11 @@ class TMDBClient:
         if not isinstance(provider_response, Exception):
             provider_response.raise_for_status()
             regions = provider_response.json().get("results", {})
-            region = regions.get("TR") or regions.get("US") or {}
+            region_data = (
+                regions.get(reg) or regions.get("TR") or regions.get("US") or {}
+            )
             for key in ("flatrate", "free", "ads", "rent", "buy"):
-                for provider in region.get(key, []) or []:
+                for provider in region_data.get(key, []) or []:
                     name = provider.get("provider_name")
                     if name and name not in streaming:
                         streaming.append(str(name))
@@ -293,7 +296,7 @@ class TMDBClient:
 
         age_rating = normalize_age_rating(age_rating)
         if age_rating and not age_reasons:
-            fallback = age_reason_fallback(age_rating)
+            fallback = age_reason_fallback(age_rating, language=language)
             if fallback:
                 age_reasons.append(fallback)
         return MediaFacts(

@@ -73,12 +73,12 @@ const LEGAL_TEMPLATES: Record<
     enTitle: "Privacy & Cookie Policy",
     trSections: [
       {
-        heading: "1. Kişisel Veri Toplamama İlkesi",
-        body: "MediaPulse üzerinde hesap açma zorunluluğu yoktur; ziyaretçilerden ad, soyad, e-posta adresi, telefon veya hassas konum verisi talep edilmez.",
+        heading: "1. Misafir Kullanım ve İsteğe Bağlı Üyelik",
+        body: "MediaPulse üzerinde keşif ve yorum analizi için hesap açma zorunluluğu yoktur; misafir ziyaretçilerden kişisel kimlik bilgisi talep edilmez. Yalnızca isteğe bağlı hesap oluşturduğunuzda veya Google ile giriş yaptığınızda ad, e-posta adresi, kişisel kütüphane listeleri ve tercihlerinize bağlı arama/analiz geçmişi saklanır.",
       },
       {
         heading: "2. Tarayıcı Yerel Depolama (localStorage) Kullanımı",
-        body: "Yalnızca açık/koyu tema seçiminiz, ülke/bölge tercihiniz ve tekil anonim faydalılık oyu için tarayıcınızın yerel depolama alanı kullanılır.",
+        body: "Açık/koyu tema seçiminiz, dil ve ülke/bölge tercihiniz, tekil anonim faydalılık oyu ve giriş yaptıysanız oturum belirteciniz (JWT) için tarayıcınızın yerel depolama alanı kullanılır.",
       },
       {
         heading: "3. Üçüncü Taraf İzleme ve Reklam Çerezleri",
@@ -87,12 +87,12 @@ const LEGAL_TEMPLATES: Record<
     ],
     enSections: [
       {
-        heading: "1. Zero Personal Registration",
-        body: "MediaPulse requires no user account and collects no names, email addresses, or precise geolocation data.",
+        heading: "1. Guest Access & Optional User Accounts",
+        body: "MediaPulse requires no account for browsing or AI review analysis, collecting zero personal identifiers from guest visitors. Only if you optionally register or sign in with Google do we store your display name, email address, library lists, and optional search/analysis history.",
       },
       {
         heading: "2. Functional Local Storage",
-        body: "Browser localStorage is used solely to remember theme mode, country/region preference, and anonymous single-vote feedback.",
+        body: "Browser localStorage is used strictly to remember theme mode, language and country/region preferences, anonymous single-vote feedback, and your session token when signed in.",
       },
       {
         heading: "3. No Advertising Trackers",
@@ -140,29 +140,29 @@ const LEGAL_TEMPLATES: Record<
     trSections: [
       {
         heading: "1. Veri İşleme Amacı ve Hukuki Sebep",
-        body: "MediaPulse, kamusal API uçlarında yayımlanan kullanıcı incelemelerini anonim ve toplulaştırılmış istatistiksel özetlere dönüştürür; bireysel kullanıcı profili çıkarmaz.",
+        body: "MediaPulse, kamusal API uçlarında yayımlanan kullanıcı incelemelerini anonim ve toplulaştırılmış istatistiksel özetlere dönüştürür. İsteğe bağlı hesap açan kullanıcıların e-posta, parola özeti (PBKDF2) ve kütüphane kayıtları yalnızca kişisel liste ve öneri hizmetini sunmak amacıyla işlenir.",
       },
       {
         heading: "2. Veri Aktarımı ve Güvenlik",
-        body: "Analiz önbellek kayıtlarında kişisel kimlik verisi tutulmaz; yalnızca genel özet metinleri şifreli veritabanı bağlantısı üzerinden saklanır.",
+        body: "Genel analiz önbellek kayıtlarında kişisel kimlik verisi tutulmaz; kullanıcı şifreleri düz metin olarak saklanmaz ve tüm veriler şifreli bağlantılar üzerinden iletilir.",
       },
       {
         heading: "3. İlgili Kişi Hakları (KVKK Madde 11)",
-        body: "Ziyaretçiler tarayıcı önbelleğini temizleyerek yerel tercih kayıtlarını diledikleri anda tamamen silebilirler.",
+        body: "Kayıtlı kullanıcılar profil ayarlarından arama/analiz geçmişini kapatabilir veya tek tıkla silebilir; tüm ziyaretçiler tarayıcı depolamasını temizleyerek yerel tercih kayıtlarını diledikleri anda kaldırabilirler.",
       },
     ],
     enSections: [
       {
-        heading: "1. Anonymized Aggregate Processing",
-        body: "Publicly posted community reviews are processed strictly in anonymized aggregate form to generate editorial summaries without profiling individuals.",
+        heading: "1. Purpose of Data Processing",
+        body: "Publicly posted community reviews are processed in anonymized aggregate form to generate editorial summaries. For users who optionally create an account, email, salted password hashes, and library entries are processed solely to provide personal lists and recommendations.",
       },
       {
         heading: "2. Storage & Security",
-        body: "Cached summaries store no personal identifiers and are transmitted over encrypted connections.",
+        body: "Shared analysis caches store no personal identifiers, passwords are never stored in plain text, and data is transmitted over encrypted connections.",
       },
       {
         heading: "3. User Control",
-        body: "Visitors can clear local preferences at any time by clearing site storage in their browser.",
+        body: "Signed-in users can pause or clear their search and analysis history from profile settings at any time, and visitors can clear local preferences via browser storage controls.",
       },
     ],
   },

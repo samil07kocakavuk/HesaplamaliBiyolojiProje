@@ -79,11 +79,30 @@ LANGUAGE_NAMES: dict[str, str] = {
     "ar": "Arabic",
 }
 
+STEAM_LANGUAGE_NAMES: dict[str, str] = {
+    "tr": "turkish",
+    "en": "english",
+    "zh": "schinese",
+    "hi": "english",
+    "es": "spanish",
+    "ar": "arabic",
+}
+
+SIMILAR_GENRE_FALLBACK: dict[str, str] = {
+    "tr": "Benzer tür",
+    "en": "Similar genre",
+    "zh": "相似类型",
+    "hi": "समान शैली",
+    "es": "Género similar",
+    "ar": "نوع مشابه",
+}
+
 
 class AnalysisRequest(BaseModel):
     category: Category
     external_id: str = Field(min_length=1, max_length=32, pattern=r"^\d+$")
     language: SupportedLanguage = "tr"
+    region: str = Field(default="TR", min_length=2, max_length=2)
 
 
 CATALOG_TTL_SECONDS = 3600
@@ -303,6 +322,7 @@ async def _resolve_similar(
     media: Media,
     analysis: Analysis,
     limit: int = 10,
+    language: str = "tr",
 ) -> list[SimilarMedia]:
     liked = analysis.taste_guidance.if_you_liked[:limit]
     similar: list[SimilarMedia] = []
@@ -361,8 +381,9 @@ async def _resolve_similar(
             )
         except (TMDBError, httpx.HTTPError):
             recommendations = []
+        fallback_reason = SIMILAR_GENRE_FALLBACK.get(language, "Similar genre")
         for item in recommendations:
-            add(item, "Benzer tür")
+            add(item, fallback_reason)
     return similar
 
 
@@ -371,9 +392,16 @@ async def _load_facts(
     steam: SteamClient,
     settings: Settings,
     media: Media,
+    language: str = "tr",
+    region: str = "TR",
 ):
+    reg = (region or "TR").strip().upper() or "TR"
     if media.category == "game":
-        facts = await steam.facts(int(media.external_id))
+        facts = await steam.facts(
+            int(media.external_id),
+            language=STEAM_LANGUAGE_NAMES.get(language, "english"),
+            country=reg,
+        )
         if settings.hltb_enabled:
             values = await lookup_hltb(
                 media.title, timeout=float(settings.hltb_timeout_seconds)
@@ -383,7 +411,12 @@ async def _load_facts(
                 facts.hltb_extra_hours = values["extra"]
                 facts.hltb_completionist_hours = values["completionist"]
         return facts
-    return await tmdb.facts(media.category, int(media.external_id))
+    return await tmdb.facts(
+        media.category,
+        int(media.external_id),
+        region=reg,
+        language=language,
+    )
 
 
 @router.post("/analyses", response_model=AnalysisResponse)
@@ -498,7 +531,16 @@ async def analyze(
             detail="Günlük analiz limiti doldu. Lütfen yarın tekrar dene.",
         )
 
-    facts_task = asyncio.create_task(_load_facts(tmdb, steam, settings, media))
+    facts_task = asyncio.create_task(
+        _load_facts(
+            tmdb,
+            steam,
+            settings,
+            media,
+            language=payload.language,
+            region=payload.region,
+        )
+    )
     comments, errors = await _collect_comments(
         tmdb,
         trakt,
@@ -550,7 +592,9 @@ async def analyze(
         )
 
     try:
-        analysis.similar_media = await _resolve_similar(tmdb, steam, media, analysis)
+        analysis.similar_media = await _resolve_similar(
+            tmdb, steam, media, analysis, language=payload.language
+        )
     except (TMDBError, SteamError, httpx.HTTPError) as exc:
         analysis.data_quality.limitations.append(
             f"Benzer içerik önerileri yüklenemedi: {str(exc)[:160]}"

@@ -619,7 +619,7 @@ class SteamClient:
                 age_reasons.append(note)
         age_rating = normalize_age_rating(age_rating)
         if age_rating and not age_reasons:
-            fallback = age_reason_fallback(age_rating)
+            fallback = age_reason_fallback(age_rating, language=language)
             if fallback:
                 age_reasons.append(fallback)
         return MediaFacts(

@@ -1,6 +1,6 @@
 # Otomatik Değerlendirme Uyumluluk Kontrolü
 
-Tarih: 2026-12-12  
+Tarih: 2026-12-20  
 Kapsam: proje dokümanı, zorunlu repo yapısı, Docker ile çalıştırma, dokümantasyon tutarlılığı ve otomatik AI ajanı değerlendirme riskleri.
 
 ## Özet
@@ -13,13 +13,13 @@ Zorunlu dosya yapısı ve doküman başlıkları **geçiyor**. Test, lint, build
 |---|---|---|
 | Kök zorunlu dosyalar | ✅ | `SUBMISSION.json`, `README.md`, `AGENTS.md`, `Dockerfile`, `.env.example`, `.gitignore`, CI, docs |
 | `docs/` zorunlu başlıkları | ✅ | PRD, mimari, AI günlüğü ve test raporu başlıkları mevcut |
-| Mermaid sistem + ERD | ✅ | `docs/02_ARCHITECTURE.md` |
-| En az 2 ADR | ✅ | 11 ADR mevcut |
-| Backend testleri | ✅ | 43 passed |
-| Frontend build + E2E | ✅ | Build başarılı; 2 Playwright testi geçiyor |
+| Mermaid sistem + ERD | ✅ | `docs/02_ARCHITECTURE.md` (`users`, `user_media_entries`, `user_history`, `cached_payloads` dahil) |
+| En az 2 ADR | ✅ | 12 ADR mevcut |
+| Backend testleri | ✅ | 64 test senaryosu (`tests/backend`) |
+| Frontend build + E2E | ✅ | Build başarılı; 4 Playwright E2E testi mevcut |
 | Ruff | ✅ | All checks passed |
 | SonarCloud Quality Gate | ✅ | OK; yeni bug/vulnerability 0 |
-| GitHub Actions | ✅ | backend, frontend, docker ve Sonar yeşil |
+| GitHub Actions | ✅* | `main` üzerinde yeşil; `testing-and-reorganization` dalı teslim öncesi `main` ile birleştirilmeli |
 | Docker Compose | ✅* | `.env` olmadan config/başlatma için düzeltildi |
 | Tek komut | ✅ | `sh scripts/up.sh` (`make` varsa `make up`) |
 | `SUBMISSION.json` | ❌ | Canlı URL, demo URL, öğrenci no ve roller placeholder |
@@ -73,11 +73,10 @@ Zorunlu dosya yapısı ve doküman başlıkları **geçiyor**. Test, lint, build
 
 Bu kontrolde düzeltilenler:
 
-- Test raporu 42 → **43 test**, tarih 2026-11-30 → **2026-12-12**.
-- API özetine `/shelves`, `/suggest`, `/discover`, `/preview` eklendi.
-- Roadmap’teki “1 commit önde, push edilmedi” durumu güncellendi.
+- Test raporu **64 backend testi + 4 Playwright E2E testi** ve son güncelleme tarihi **2026-12-20** olarak eşitlendi.
+- `README.md` ve `docs/02_ARCHITECTURE.md` API tabloları (`/api/shelves`, `/api/suggest`, `/api/discover`, `/api/preview`, `/api/auth/*`, `/api/profile/*`, `/api/admin/usage`) karşılıklı uyumlu hale getirildi.
+- `YAPILACAKLAR.md` ve `docs/13_ROADMAP.md` içindeki eski “kullanıcı hesabı ertelendi” ve “yaş fallback’i yerelleştirilmedi” notları tamamlanan MVP kapsamıyla (`docs/01_PRD.md`) uyumlu hale getirildi.
 - README’ye tek komut ve `.env` opsiyonel akışı eklendi.
-- `SUBMISSION.json` CI URL’si son yeşil run ile güncellendi.
 
 ## Docker Davranışı
 

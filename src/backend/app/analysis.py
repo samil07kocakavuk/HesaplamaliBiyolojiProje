@@ -469,9 +469,24 @@ def _extract_json(text: str) -> dict:
         text = re.sub(r"^```(?:json)?\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
     try:
-        return json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise AnalysisError("Gemini geçerli JSON döndürmedi.") from exc
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end > start:
+        candidate = re.sub(r",\s*([}\]])", r"\1", text[start : end + 1])
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+
+    raise AnalysisError("Gemini geçerli JSON döndürmedi.")
 
 
 async def summarize(
@@ -492,38 +507,49 @@ async def summarize(
     ]
     models = list(dict.fromkeys([settings.gemini_model, *fallbacks]))
     last_response: httpx.Response | None = None
+    last_analysis_error: AnalysisError | None = None
 
     for model in models:
-        response = await http.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            params={"key": settings.gemini_api_key},
-            json={
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {
-                    "responseMimeType": "application/json",
-                    "temperature": 0.2,
-                    "thinkingConfig": {"thinkingLevel": "minimal"},
+        for _attempt in range(2):
+            response = await http.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                params={"key": settings.gemini_api_key},
+                json={
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "responseMimeType": "application/json",
+                        "temperature": 0.2,
+                        "thinkingConfig": {"thinkingLevel": "minimal"},
+                    },
                 },
-            },
-        )
-        if response.status_code in {404, 429, 503}:
-            last_response = response
-            continue
-        response.raise_for_status()
-        data = response.json()
-        try:
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-        except (KeyError, IndexError) as exc:
-            raise AnalysisError("Gemini yanıtında içerik bulunamadı.") from exc
+            )
+            if response.status_code in {404, 429, 503}:
+                last_response = response
+                break
+            response.raise_for_status()
+            data = response.json()
+            try:
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+            except (KeyError, IndexError) as exc:
+                last_analysis_error = AnalysisError("Gemini yanıtında içerik bulunamadı.")
+                last_analysis_error.__cause__ = exc
+                continue
 
-        analysis, dropped = validate_analysis(
-            _extract_json(text), comments, language, media.category
-        )
-        usage = data.get("usageMetadata", {})
-        usage["dropped_invalid_source_links"] = dropped
-        usage["model_used"] = model
-        return analysis, usage
+            try:
+                analysis, dropped = validate_analysis(
+                    _extract_json(text), comments, language, media.category
+                )
+            except AnalysisError as exc:
+                last_analysis_error = exc
+                continue
 
+            usage = data.get("usageMetadata", {})
+            usage["dropped_invalid_source_links"] = dropped
+            usage["model_used"] = model
+            return analysis, usage
+
+    if last_analysis_error is not None:
+        raise last_analysis_error
     if last_response is not None:
         last_response.raise_for_status()
     raise AnalysisError("Gemini için kullanılabilir model bulunamadı.")

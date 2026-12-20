@@ -270,6 +270,69 @@ async def test_summarize_raises_on_invalid_json() -> None:
             await summarize(http, Settings(gemini_api_key="test"), MOVIE, COMMENTS)
 
 
+@pytest.mark.asyncio
+async def test_summarize_retries_and_recovers_from_invalid_json() -> None:
+    attempts = 0
+    valid_payload = {
+        "audience_consensus": "Recovered on retry.",
+        "spoiler_free_summary": "Recovered spoiler-free summary.",
+        "spoiler_section": {"summary": "Recovered spoiler.", "details": ["Detail"]},
+        "who_should_watch": ["Fans"],
+        "who_should_skip": ["Others"],
+        "comment_sentiments": [
+            {"url": "https://trakt.tv/comments/1", "sentiment": "positive"},
+            {"url": "https://www.youtube.com/watch?v=x&lc=1", "sentiment": "negative"},
+        ],
+        "praised_aspects": [
+            {
+                "topic": "Visuals",
+                "summary": "Praised.",
+                "source_urls": ["https://trakt.tv/comments/1"],
+            }
+        ],
+        "criticized_aspects": [],
+        "data_quality": {"sufficient": True, "limitations": []},
+        "sources": [
+            {
+                "platform": "trakt",
+                "url": "https://trakt.tv/comments/1",
+                "title": "Trakt",
+            }
+        ],
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            text = '{"audience_consensus": "truncated...'
+        else:
+            text = f"Here is the JSON:\n{json.dumps(valid_payload)[:-1]},}}"
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": [{"text": text}]}}],
+                "usageMetadata": {"totalTokenCount": 42},
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        analysis, usage = await summarize(
+            http,
+            Settings(
+                gemini_api_key="test",
+                gemini_model="primary",
+                gemini_fallback_models="fallback",
+            ),
+            MOVIE,
+            COMMENTS,
+        )
+
+    assert attempts == 2
+    assert analysis.audience_consensus == "Recovered on retry."
+    assert usage["model_used"] == "primary"
+
+
 def _verdict_payload(labels: list[str]) -> tuple[dict, list[Comment]]:
     comments = [
         Comment(

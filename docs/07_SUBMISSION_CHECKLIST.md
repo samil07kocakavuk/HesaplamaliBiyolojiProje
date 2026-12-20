@@ -1,6 +1,6 @@
 # Teslim Kontrol Listesi
 
-Son güncelleme: 2026-11-29
+Son güncelleme: 2026-12-20
 
 ## Depo ve yapı
 
@@ -13,7 +13,7 @@ Son güncelleme: 2026-11-29
 - [x] `.gitignore` mevcut; `.env`, `.venv`, `node_modules`, `.next`, `*.db` hariç
 - [x] `.github/workflows/ci.yml` mevcut; lint + test + build + Docker
 - [x] `docs/01_PRD.md` zorunlu başlıklarla mevcut
-- [x] `docs/02_ARCHITECTURE.md` Mermaid + ERD + API + 4 ADR
+- [x] `docs/02_ARCHITECTURE.md` Mermaid + ERD + API + 12 ADR
 - [x] `docs/03_AI_WORKFLOW.md` gerçek AI kullanımı ve hataları
 - [x] `docs/04_TEST_REPORT.md` gerçek test sonuçları
 - [x] `src/` ve `tests/` yapısı mevcut
@@ -21,13 +21,13 @@ Son güncelleme: 2026-11-29
 
 ## Test ve kalite
 
-- [x] `pytest tests/backend -q` → 16 passed
+- [x] `pytest tests/backend -q` → 64 test senaryosu
 - [x] `ruff check src/backend tests scripts` → temiz
-- [x] Frontend `npm run build` → başarılı
-- [x] Docker Compose stack → çalışıyor
-- [x] Gerçek TMDB + Trakt + YouTube + Gemini analizi → başarılı
+- [x] Frontend `npm run build` ve Playwright E2E (`4 test`) → başarılı
+- [x] Docker Compose stack ve tek-image `Dockerfile` → çalışıyor
+- [x] Gerçek TMDB + Trakt + Steam + YouTube + Gemini analizi → başarılı
 - [x] Cache hit → doğrulandı
-- [ ] Uzak GitHub Actions koşusu → push sonrası
+- [ ] `testing-and-reorganization` → `main` birleştirmesi sonrası son GitHub Actions koşusu
 - [ ] Canlı ortamda ana akış testi → deploy sonrası
 
 ## SUBMISSION.json
@@ -84,22 +84,11 @@ Bu komut `submission/` altında üç dosyayı üretir; `.env`, `.venv`, `node_mo
 
 ## Git geçmişi
 
-- [x] İlk iskelet commit’i mevcut
-- [ ] Gerçek geliştirme commit’leri → şu an working tree’de, commit edilmedi
-- [ ] `git_history.txt` commit’lerden sonra yeniden üretilecek
+- [x] İlk iskelet commit’i ve aşamalı geliştirme commit geçmişi mevcut
+- [ ] `testing-and-reorganization` dalındaki son geliştirmelerin `main` dalına birleştirilmesi
+- [ ] Final commit’lerden sonra `submission/git_history.txt` dosyasının `sh scripts/package_submission.sh` ile yenilenmesi
 
-Önerilen local commit sırası (push yok):
-
-1. `chore: scaffold backend and configuration`
-2. `feat: add TMDB, Trakt and YouTube adapters`
-3. `feat: add Gemini analysis and source validation`
-4. `feat: add analysis cache, API and limits`
-5. `feat: add Next.js search and analysis UI`
-6. `test: cover adapters, analysis, cache and API`
-7. `chore: add Docker and CI pipeline`
-8. `docs: add PRD, architecture, AI log and test report`
-
-`.env` gitignore’da olduğu için commit’lere girmez. `submission/git_history.txt` bu commit’lerden sonra `sh scripts/package_submission.sh` ile yenilenmeli.
+`.env` gitignore’da olduğu için commit’lere girmez.
 
 ## Mevcut blocker’lar
 
