@@ -21,6 +21,7 @@ COPY src/backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir --only-binary :all: -r requirements.txt
 COPY src ./src
 COPY scripts ./scripts
+RUN find scripts -type f -name '*.sh' -exec sed -i 's/\r$//' {} +
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
 USER appuser
 EXPOSE 8000

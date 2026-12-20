@@ -4,6 +4,14 @@ set -eu
 # Use SINGLE_DATABASE_URL when explicitly set, or preserve an external cloud
 # DATABASE_URL (e.g. Neon PostgreSQL on Render). Fall back to embedded /data
 # SQLite when unset or pointing at local dev/compose defaults from .env.
+# Docker/Coolify env files may preserve surrounding quotes; strip them so
+# SQLAlchemy receives a valid URL.
+strip_quotes() {
+  printf '%s' "$1" | sed -e 's/^["'"'"']//' -e 's/["'"'"']$//'
+}
+DATABASE_URL="$(strip_quotes "${DATABASE_URL:-}")"
+SINGLE_DATABASE_URL="$(strip_quotes "${SINGLE_DATABASE_URL:-}")"
+
 if [ -n "${SINGLE_DATABASE_URL:-}" ]; then
   export DATABASE_URL="$SINGLE_DATABASE_URL"
 else
