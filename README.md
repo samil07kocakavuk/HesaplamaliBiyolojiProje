@@ -29,7 +29,7 @@ MediaPulse, bir içerik hakkında karar vermek isteyen kullanıcıya yalnızca p
 - 24 saatlik PostgreSQL analiz cache’i ve keşif rafları için TTL payload cache’i (`cached_payloads`)
 - `/health`, rate limit ve günlük bütçe kontrolü
 
-Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [Demo planı](docs/05_DEMO_SCRIPT.md), [Deploy planı](docs/06_DEPLOY.md), [Reddit notu](docs/09_REDDIT.md), [Kota tablosu](docs/11_QUOTAS.md), [HF Spaces deploy](docs/12_HF_SPACES.md), [Kalan işler / roadmap](docs/13_ROADMAP.md), [Uyumluluk denetimi](docs/15_COMPLIANCE_AUDIT.md).
+Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [AI Çalışma Günlüğü](docs/03_AI_WORKFLOW.md), [Test Raporu](docs/04_TEST_REPORT.md).
 
 ## Teknoloji Yığını
 
