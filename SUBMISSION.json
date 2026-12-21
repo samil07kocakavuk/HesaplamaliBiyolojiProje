@@ -1,9 +1,9 @@
 {
   "project_name": "MediaPulse - Film, dizi ve oyun yorumlarını kaynaklı analiz eden web uygulaması",
-  "live_url": "https://DEPLOY-SONRASI",
-  "health_endpoint": "https://DEPLOY-SONRASI/health",
-  "repo_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje",
-  "ci_run_url": "https://github.com/samil07kocakavuk/HesaplamaliBiyolojiProje/actions/runs/48959666880",
+  "live_url": "https://mediapulse.samilk.dev",
+  "health_endpoint": "https://mediapulse.samilk.dev/health",
+  "repo_url": "https://github.com/samil07kocakavuk/mediapulse",
+  "ci_run_url": "https://github.com/samil07kocakavuk/mediapulse/actions/runs/50670663886",
   "demo_video_url": "https://youtu.be/DEMO-SONRASI",
   "demo_timestamps": {
     "live_product_walkthrough": "00:15",
@@ -30,33 +30,33 @@
   "team_members": [
     {
       "name": "İsmail Şamil Kocakavuk",
-      "student_id": "OGRENCI-NO",
+      "student_id": "2428004006",
       "github_username": "samil07kocakavuk",
-      "role": "Belirlenecek"
+      "role": "Backend, DevOps & Deployment"
     },
     {
       "name": "Engin Kılıç",
-      "student_id": "OGRENCI-NO",
+      "student_id": "2428002043",
       "github_username": "EnginKilic16",
-      "role": "Belirlenecek"
+      "role": "PRD, Architecture, QA & Docs"
     },
     {
       "name": "Mehmet Emir Ersoy",
-      "student_id": "OGRENCI-NO",
+      "student_id": "2428004007",
       "github_username": "emirersoyy",
-      "role": "Belirlenecek"
+      "role": "Frontend & i18n"
     },
     {
       "name": "Ahmet Can Yıldız",
-      "student_id": "OGRENCI-NO",
+      "student_id": "2428002040",
       "github_username": "AhmetCanYildiz",
-      "role": "Belirlenecek"
+      "role": "Auth, Profile & Personalization"
     },
     {
       "name": "Emre Durmuş",
-      "student_id": "OGRENCI-NO",
+      "student_id": "2428002066",
       "github_username": "yaniych",
-      "role": "Belirlenecek"
+      "role": "Frontend Architecture & Discovery"
     }
   ]
 }

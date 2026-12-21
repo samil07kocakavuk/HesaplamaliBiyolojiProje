@@ -22,12 +22,25 @@ function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
   return promise;
 }
 
+function jitterMs(maxMs: number): number {
+  if (typeof globalThis.crypto?.getRandomValues === "function") {
+    const buf = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(buf);
+    return (buf[0] / 0x100000000) * maxMs;
+  }
+  return 0;
+}
+
+function computeBackoffMs(attempt: number, baseMs: number): number {
+  return Math.min(baseMs * 2 ** attempt + jitterMs(150), 4000);
+}
+
 function retryDelay(attempt: number, response: Response, base: number): number {
   const retryAfter = Number(response.headers.get("retry-after"));
   if (Number.isFinite(retryAfter) && retryAfter > 0) {
     return Math.min(retryAfter * 1000, 5000);
   }
-  return Math.min(base * 2 ** attempt + Math.random() * 150, 4000);
+  return computeBackoffMs(attempt, base);
 }
 
 export const AUTH_TOKEN_STORAGE_KEY = "mediapulse_auth_token";
@@ -100,10 +113,7 @@ export async function fetchWithRetry(
       }
       lastError = error;
       if (attempt === attempts - 1) throw error;
-      await sleep(
-        Math.min(baseDelayMs * 2 ** attempt + Math.random() * 150, 4000),
-        init.signal,
-      );
+      await sleep(computeBackoffMs(attempt, baseDelayMs), init.signal);
     }
   }
   throw lastError instanceof Error ? lastError : new Error("İstek başarısız.");

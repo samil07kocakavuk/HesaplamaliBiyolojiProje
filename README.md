@@ -210,10 +210,8 @@ Analiz isteği:
 
 ## Canlı Erişim
 
-Deploy sonrası doldurulacak:
-
-- Canlı uygulama: `[DEPLOY SONRASI]`
-- Health: `[DEPLOY SONRASI]/health`
+- Canlı uygulama: https://mediapulse.samilk.dev
+- Health: https://mediapulse.samilk.dev/health
 
 ## Ekip
 
