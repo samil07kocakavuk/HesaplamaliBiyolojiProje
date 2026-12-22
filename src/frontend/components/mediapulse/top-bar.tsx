@@ -195,9 +195,9 @@ export function TopBar({
 
   return (
     <header className="relative z-30 shrink-0 border-b border-border bg-card shadow-soft dark:shadow-none">
-      <div className="grid min-h-14 grid-cols-2 items-center gap-3 px-4 py-2 md:grid-cols-[1fr_minmax(320px,540px)_1fr]">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 py-2 md:grid md:grid-cols-[1fr_minmax(320px,540px)_1fr] md:gap-3 md:px-4">
         {/* Left: Mobile Filter Toggle + Brand Logo */}
-        <div className="flex items-center gap-2.5 justify-self-start">
+        <div className="flex min-w-0 items-center gap-2 md:justify-self-start">
           <Button
             type="button"
             variant="outline"
@@ -205,10 +205,10 @@ export function TopBar({
             onClick={onToggleMobileFilters}
             aria-expanded={mobileFiltersOpen}
             aria-label={t.filters}
-            className="min-h-9 px-2.5 lg:hidden"
+            className="min-h-9 shrink-0 px-2 sm:px-2.5 lg:hidden"
           >
             <SlidersHorizontal className="size-4" aria-hidden="true" />
-            <span className="text-xs">{t.filters}</span>
+            <span className="hidden text-xs sm:inline">{t.filters}</span>
             {activeFilterCount > 0 && (
               <span className="rounded bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground">
                 {activeFilterCount}
@@ -226,7 +226,7 @@ export function TopBar({
             setSuggestOpen(false);
             onSearchSubmit(e);
           }}
-          className="relative col-span-2 order-3 flex w-full items-center gap-2 md:col-span-1 md:order-2"
+          className="relative order-3 flex w-full basis-full items-center gap-2 md:order-2 md:col-span-1 md:basis-auto"
         >
           <div className="relative flex flex-1 items-center">
             <label htmlFor="media-search" className="sr-only">
@@ -390,13 +390,13 @@ export function TopBar({
         </form>
 
         {/* Right: Equal-Width Backgroundless Theme Box (Blur Icon Swap: Moon+Dark Mode <-> Sun+Light Mode) + Flag Dropdown */}
-        <div className="order-2 flex items-center gap-2 justify-self-end md:order-3">
+        <div className="order-2 flex shrink-0 items-center gap-1.5 sm:gap-2 md:order-3 md:justify-self-end">
           <button
             type="button"
             onClick={(e) => onToggleTheme(e)}
             aria-label={isDark ? t.themeLight : t.themeDark}
             title={isDark ? t.themeLight : t.themeDark}
-            className="inline-flex h-9 min-w-[124px] shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-medium text-foreground transition-colors duration-200 ease-in-out cursor-pointer hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-medium text-foreground transition-colors duration-200 ease-in-out cursor-pointer hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-[124px]"
           >
             {/* Blur-effect icon swap slot */}
             <span
@@ -421,7 +421,7 @@ export function TopBar({
               />
             </span>
 
-            <span className="min-w-[74px] text-center font-mono text-[11px] font-medium tracking-tight whitespace-nowrap">
+            <span className="hidden min-w-[74px] text-center font-mono text-[11px] font-medium tracking-tight whitespace-nowrap sm:inline">
               {isDark ? t.themeDarkLabel : t.themeLightLabel}
             </span>
           </button>
@@ -604,7 +604,7 @@ export function TopBar({
               type="button"
               data-testid="topbar-login-button"
               onClick={() => router.push("/auth?mode=login")}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-opacity cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
             >
               <LogIn className="size-3.5" aria-hidden="true" />
               <span className="whitespace-nowrap">{authCopy.signIn}</span>

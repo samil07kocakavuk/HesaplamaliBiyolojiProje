@@ -259,6 +259,17 @@ export default function HomePage() {
     return () => scroller.removeEventListener("wheel", onWheel);
   }, [overscrollStretch]);
 
+  // Lock background document scroll when mobile preview/analysis overlay is open
+  useEffect(() => {
+    if (!selected || typeof window === "undefined") return;
+    if (window.innerWidth >= 1024) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [selected]);
+
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (filters.genre) count += filters.genre.split(",").filter(Boolean).length;
@@ -1040,7 +1051,7 @@ export default function HomePage() {
       />
 
       {mobileFiltersOpen && (
-        <div className="border-b border-border bg-[var(--sidebar)] lg:hidden">
+        <div className="pane-scroll max-h-[70dvh] overflow-y-auto overscroll-contain border-b border-border bg-[var(--sidebar)] lg:hidden">
           <FilterSidebar
             category={category}
             language={language}
@@ -1060,7 +1071,7 @@ export default function HomePage() {
       {/* 3-Pane Workspace */}
       <main
         id="main-content"
-        className="relative flex flex-1 min-h-0 gap-4 p-3 sm:p-4"
+        className="relative flex flex-1 flex-col gap-4 p-3 sm:p-4 lg:min-h-0 lg:flex-row"
       >
         {/* PANE 1: Left Filter Box */}
         <aside
@@ -1093,7 +1104,7 @@ export default function HomePage() {
         <section
           aria-label="Medya vitrini"
           className={cn(
-            "catalog flex min-w-0 flex-col overflow-hidden transition-[width,flex] duration-320 ease-in-out",
+            "catalog flex min-w-0 flex-col transition-[width,flex] duration-320 ease-in-out lg:overflow-hidden",
             selected && isExpanded
               ? "hidden w-[240px] shrink-0 lg:flex xl:w-[260px]"
               : "flex-1",
@@ -1141,10 +1152,10 @@ export default function HomePage() {
               </div>
             </div>
           ) : (
-            /* Scrollable Stage: Posters stretch on bottom overscroll; Official Legal Footer sits at scroll-end without bouncing */
+            /* Scrollable Stage: Native document scroll on mobile; internal pane scroll on desktop lg+ */
             <div
               ref={centerScrollRef}
-              className="pane-scroll flex flex-1 flex-col justify-between overflow-y-auto overscroll-none pr-1 pb-2"
+              className="pane-scroll flex flex-1 flex-col justify-between pb-2 lg:overflow-y-auto lg:overscroll-none lg:pr-1"
             >
               <div
                 style={{
@@ -1602,16 +1613,24 @@ export default function HomePage() {
           )}
         </section>
 
+        {selected && (
+          <div
+            onClick={closePreview}
+            aria-hidden="true"
+            className="fixed inset-0 z-30 bg-black/55 backdrop-blur-[2px] lg:hidden"
+          />
+        )}
+
         {/* PANE 3: Floating Upper-Layer Preview / Auto-Analyzing Expanded Report */}
         <aside
           aria-label={t.preview}
           className={cn(
             "z-20 transition-[width,flex,opacity,transform] duration-320 ease-in-out",
             !selected
-              ? "-ml-4 w-0 shrink-0 translate-x-4 overflow-hidden opacity-0 pointer-events-none"
+              ? "-ml-4 hidden w-0 shrink-0 translate-x-4 overflow-hidden opacity-0 pointer-events-none lg:block"
               : isExpanded
-                ? "fixed inset-3 z-40 flex-1 translate-x-0 opacity-100 lg:static lg:inset-auto lg:z-20 lg:min-w-0"
-                : "fixed inset-x-3 top-16 bottom-3 z-40 translate-x-0 opacity-100 lg:static lg:inset-auto lg:z-20 lg:w-[392px] lg:shrink-0 xl:w-[424px]",
+                ? "fixed inset-2 z-40 flex-1 translate-x-0 opacity-100 sm:inset-3 lg:static lg:inset-auto lg:z-20 lg:min-w-0"
+                : "fixed inset-2 z-40 translate-x-0 opacity-100 sm:inset-3 lg:static lg:inset-auto lg:z-20 lg:w-[392px] lg:shrink-0 xl:w-[424px]",
           )}
         >
           {selected && (
