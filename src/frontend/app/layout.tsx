@@ -3,9 +3,26 @@ import { AuthProvider } from "@/components/mediapulse/auth-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://mediapulse.samilk.dev"),
   title: "MediaPulse — Film, Dizi ve Oyun Yorum Analizi",
   description:
     "Film, dizi ve oyunlar hakkındaki gerçek izleyici ve oyuncu yorumlarından özet karar ve topluluk analizi.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "MediaPulse — Film, Dizi ve Oyun Yorum Analizi",
+    description:
+      "Film, dizi ve oyunlar hakkındaki gerçek izleyici ve oyuncu yorumlarından özet karar ve topluluk analizi.",
+    url: "https://mediapulse.samilk.dev",
+    siteName: "MediaPulse",
+    locale: "tr_TR",
+    type: "website",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export const viewport: Viewport = {
