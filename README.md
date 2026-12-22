@@ -215,4 +215,10 @@ Analiz isteği:
 
 ## Ekip
 
-Ekip üyeleri ve sorumlulukları final teslimde `SUBMISSION.json` içinde güncellenecek.
+| Ad Soyad | GitHub | Rol |
+|---|---|---|
+| İsmail Şamil Kocakavuk | `@samil07kocakavuk` | Backend, DevOps & Deployment |
+| Engin Kılıç | `@EnginKilic16` | PRD, Architecture, QA & Docs |
+| Mehmet Emir Ersoy | `@emirersoyy` | Frontend & i18n |
+| Ahmet Can Yıldız | `@AhmetCanYildiz` | Auth, Profile & Personalization |
+| Emre Durmuş | `@yaniych` | Frontend Architecture & Discovery |
