@@ -7,8 +7,8 @@
   "demo_video_url": "https://youtu.be/RYG2Wpfu6I0",
   "demo_timestamps": {
     "live_product_walkthrough": "00:00",
-    "core_logic_and_error_case": "01:42",
-    "ci_cd_and_ai_workflow": "02:28"
+    "core_logic_and_error_case": "00:23",
+    "ci_cd_and_ai_workflow": "02:20"
   },
   "tech_stack": [
     "Next.js",
