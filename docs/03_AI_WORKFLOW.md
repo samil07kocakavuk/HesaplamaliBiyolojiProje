@@ -142,7 +142,7 @@
 ### 10. Google Search grounding kotası
 
 - **YZ hatası:** Gemini’nin Google Search grounding’i mevcut API anahtarıyla hemen çalışacağı varsayıldı.
-- **İnsan incelemesi:** `generateContent` ve yeni `interactions` endpoint’leri gerçek anahtarla denendi; ikisi de `429 You exceeded your current quota` döndürdü. Resmi doküman ve önceki `docs/09_REDDIT.md` notu da aynı sonucu doğruladı.
+- **İnsan incelemesi:** `generateContent` ve yeni `interactions` endpoint’leri gerçek anahtarla denendi; ikisi de `429 You exceeded your current quota` döndürdü. Resmi doküman ve önceki Reddit API incelemesi de aynı sonucu doğruladı.
 - **Düzeltme:** Web araştırması `GEMINI_WEB_SEARCH_ENABLED` arkasına alındı; varsayılan kapalı. Grounding citation’ları dışındaki URL’ler kabul edilmiyor; 429 analizi durdurmuyor, yalnızca veri kalitesi sınırlamasına ekleniyor.
 - **Doğrulama:** 34 test geçti; gerçek API çağrısı 429 verdi, analiz akışı mevcut kaynaklarla devam etti.
 

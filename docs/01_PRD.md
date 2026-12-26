@@ -88,7 +88,7 @@ MediaPulse, seçilen film, dizi veya oyun için erişilebilir kamusal yorumları
 - Kullanıcıların platform içinde kendi yorumlarını yazması veya 1-10 puanlama sistemi.
 - Serbest metinli AI sohbet botu (chatbot).
 - Native Android/iOS mobil uygulaması.
-- X/Twitter ve Reddit entegrasyonu: resmi/yeniden erişilebilir veri kaynağı olmadan eklenmez; ayrıntı `docs/09_REDDIT.md`.
+- X/Twitter ve Reddit entegrasyonu: resmi/yeniden erişilebilir ücretsiz API kaynağı olmadan eklenmez.
 - Analiz faydalılık oylarının kullanıcı hesabına bağlanması; oylar misafir erişimini korumak için anonim ziyaretçi kimliğiyle (`visitor_id`) tutulur.
 - Yüzdelerin tüm izleyicileri/oyuncuları temsil ettiği iddiası; yüzdeler yalnızca sınıflandırılan yorumlar için gösterilir.
 - Ödeme, abonelik ve reklam altyapısı.
