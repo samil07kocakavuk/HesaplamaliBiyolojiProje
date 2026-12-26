@@ -136,7 +136,7 @@ export function PreviewPanel({
   const screenshots = preview?.screenshots ?? [];
 
   return (
-    <div className="shadow-soft flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card/96 backdrop-blur-xl">
+    <div className="shadow-soft flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card/96 backdrop-blur-xl">
       {/* Boxless 3-column centered header: |<- on left, strictly centered title, X on right */}
       <div className="grid shrink-0 grid-cols-3 items-center px-3.5 py-2.5">
         <div className="justify-self-start">
@@ -189,7 +189,7 @@ export function PreviewPanel({
       </div>
 
       {/* Scrollable Body with Natural Scroll Bounce & Follow-Through Content Settle */}
-      <div className="pane-scroll flex-1 overflow-y-auto overscroll-y-auto px-4 pb-5">
+      <div className="pane-scroll min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-auto px-3 pb-5 sm:px-4">
         {isExpanded ? (
           <div className="follow-through-settle space-y-4">
             <ExpandedMediaHero

@@ -19,15 +19,9 @@
 cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 ```
 
-Gerçek API smoke (anahtarlar `.env` içinde doluysa):
-
-```bash
-./.venv/Scripts/python.exe scripts/spike_movie.py "Dune: Part Two" 2024
-```
-
 ## Test Sonuçları
 
-Son çalıştırma (2026-12-18):
+Son çalıştırma (2026-12-23):
 
 - `pytest tests/backend -q` → **64 passed**, 1 Starlette deprecation warning
 - `ruff check src/backend tests scripts` → **All checks passed**
@@ -144,4 +138,3 @@ Kapsanan davranışlar:
 - Gemini model erişimi dalgalı; 3.5 Flash-Lite minimal thinking kullanılıyor.
 - Trakt/TMDB/Steam/YouTube yorum hacmi içeriğe göre değişir; bazı niş içeriklerde 20 yorum bulunamayabilir.
 - Windows’ta Next.js native SWC binary’si yüklenemiyor; build WASM fallback ile başarılı. CI (Linux) native binary kullanacak.
-- Canlı deploy ve gerçek ekip bilgileri bu çalışma kapsamında güncellenmedi; `SUBMISSION.json` placeholder alanları kullanıcı onayı/deploy sonrası doldurulacak.

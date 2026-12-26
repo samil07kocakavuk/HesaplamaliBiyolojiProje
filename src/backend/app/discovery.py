@@ -346,7 +346,7 @@ AWARD_POOLS: dict[str, dict[Category, list[int]]] = {
     "kristal_piksel": {
         "movie": [],
         "series": [],
-        "game": [261550, 48700, 2378620, 2670630, 17300, 108800, 1721850],
+        "game": [261550, 48700, 2378620, 2670630, 17300, 108800],
     },
     "berlin": {
         "movie": [
@@ -1287,9 +1287,7 @@ async def _build_game_shelves(
 ) -> list[Shelf]:
     tasks = (
         steam._top_list("top100in2weeks"),
-        _resolve_award_pool(
-            _primary_award_for_region("game", region), "game", language, tmdb, steam
-        ),
+        _resolve_award_pool("goty", "game", language, tmdb, steam),
         steam._top_list("top100forever"),
         _steam_genre_list(steam, "Indie"),
         _steam_genre_list(steam, "RPG"),

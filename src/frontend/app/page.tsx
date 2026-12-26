@@ -175,10 +175,6 @@ export default function HomePage() {
   function toggleTheme(event?: React.MouseEvent<HTMLButtonElement>) {
     const next = theme === "dark" ? "light" : "dark";
     const root = document.documentElement;
-    root.classList.add("theme-transitioning");
-    window.setTimeout(() => {
-      root.classList.remove("theme-transitioning");
-    }, 480);
 
     const applySwitch = () => {
       flushSync(() => {
@@ -188,14 +184,23 @@ export default function HomePage() {
       root.classList.toggle("dark", next === "dark");
     };
 
-    const docWithVT = document as Document & {
-      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
-    };
+    const isMobileOrCoarse =
+      window.innerWidth < 1024 ||
+      window.matchMedia("(pointer: coarse)").matches;
     const prefersReduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
 
-    if (docWithVT.startViewTransition && !prefersReduced && event) {
+    if (isMobileOrCoarse || prefersReduced) {
+      applySwitch();
+      return;
+    }
+
+    const docWithVT = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+
+    if (docWithVT.startViewTransition && event) {
       const rect = event.currentTarget.getBoundingClientRect();
       const x = rect.left + rect.width / 2;
       const y = rect.top + rect.height / 2;
@@ -222,6 +227,10 @@ export default function HomePage() {
         })
         .catch(() => {});
     } else {
+      root.classList.add("theme-transitioning");
+      window.setTimeout(() => {
+        root.classList.remove("theme-transitioning");
+      }, 480);
       applySwitch();
     }
   }
@@ -1028,7 +1037,7 @@ export default function HomePage() {
     (submittedQuery ? `“${submittedQuery}”` : t.categories[category]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh lg:overflow-hidden">
+    <div className="flex min-h-dvh w-full max-w-full flex-col bg-background lg:h-dvh lg:overflow-hidden">
       <TopBar
         category={category}
         query={query}
@@ -1071,7 +1080,7 @@ export default function HomePage() {
       {/* 3-Pane Workspace */}
       <main
         id="main-content"
-        className="relative flex flex-1 flex-col gap-4 p-3 sm:p-4 lg:min-h-0 lg:flex-row"
+        className="relative flex w-full max-w-full flex-1 flex-col gap-4 p-3 sm:p-4 lg:min-h-0 lg:flex-row"
       >
         {/* PANE 1: Left Filter Box */}
         <aside
@@ -1155,7 +1164,7 @@ export default function HomePage() {
             /* Scrollable Stage: Native document scroll on mobile; internal pane scroll on desktop lg+ */
             <div
               ref={centerScrollRef}
-              className="pane-scroll flex flex-1 flex-col justify-between pb-2 lg:overflow-y-auto lg:overscroll-none lg:pr-1"
+              className="pane-scroll flex min-w-0 w-full flex-1 flex-col justify-between pb-2 lg:overflow-y-auto lg:overscroll-none lg:pr-1"
             >
               <div
                 style={{
@@ -1165,7 +1174,7 @@ export default function HomePage() {
                       : undefined,
                 }}
                 className={cn(
-                  "transition-all duration-220 ease-in-out will-change-transform",
+                  "min-w-0 w-full transition-all duration-220 ease-in-out will-change-transform",
                   stageExiting
                     ? "opacity-0 translate-y-2.5"
                     : "opacity-100 translate-y-0",

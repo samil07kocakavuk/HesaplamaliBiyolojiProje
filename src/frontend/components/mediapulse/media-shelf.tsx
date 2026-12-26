@@ -88,7 +88,7 @@ export function MediaShelf({
           : "";
 
   return (
-    <section className="space-y-2.5" aria-label={shelf.title}>
+    <section className="min-w-0 space-y-2.5" aria-label={shelf.title}>
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0 space-y-0.5">
           <h2 className="truncate font-display text-lg font-semibold tracking-tight text-foreground sm:text-xl">
@@ -127,7 +127,7 @@ export function MediaShelf({
             className={cn(
               "relative flex h-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border text-xs font-semibold whitespace-nowrap transition-[width,background-color,color,border-color] duration-280 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               atRightEnd
-                ? "w-[148px] border-primary bg-primary px-3 text-primary-foreground shadow-soft hover:bg-primary/90"
+                ? "w-auto max-w-[148px] border-primary bg-primary px-2.5 text-primary-foreground shadow-soft hover:bg-primary/90 sm:w-[148px] sm:px-3"
                 : "w-9 border-border bg-card text-foreground hover:border-foreground/35 hover:bg-secondary",
             )}
           >
